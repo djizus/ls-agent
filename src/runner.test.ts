@@ -47,12 +47,12 @@ test("a live run seats one game for each entry: each Loot Dungeon bag with its c
 });
 
 test("a run with a bag the pool does not hold is refused before anything is bought, and starts no game", async () => {
-  const { play, running } = await import("./runner.ts");
+  const { play, stage } = await import("./runner.ts");
   const { db } = await import("./db.ts");
   rmSync(`${process.env.LS_VAR_DIR}live.json`, { force: true });
   const before = db.prepare("SELECT count(*) AS n FROM games").get();
   const run = await play({ seats: [{ dungeon: "beast" }, { dungeon: "lootBag", bag: 99999, maxSurvivor: 100 }] });
   assert.deepEqual(run, { refused: "the pool holds no game of bag 99999" });
-  assert.equal(running(), false);
+  assert.equal(stage(), null);
   assert.deepEqual(db.prepare("SELECT count(*) AS n FROM games").get(), before);
 });

@@ -16,8 +16,10 @@ const PACE_MS = Number(process.env.LS_PACE_MS ?? 0);
 
 type Seat = { table: Table; row: number; state: State; rules: Rules; rejections: number; ending?: string; failed?: string };
 
+type Stage = "starting" | "playing" | "claiming";
+
 let stopping = false;
-let busy = false;
+let now: (() => Stage) | null = null;
 
 subscribe((e) => {
   if (e.row !== undefined) db.prepare("INSERT INTO events (game, at, body) VALUES (?, ?, ?)").run(e.row, e.at, JSON.stringify(e));
@@ -182,12 +184,12 @@ async function bagsRefusal(queue: Queued[]): Promise<string | null> {
 }
 
 export async function play(run: Run): Promise<{ refused: string } | { done: Promise<void> }> {
-  if (busy) return { refused: "a run is going: wait for batch done, or POST /api/stop" };
-  busy = true;
+  if (now) return { refused: "a run is going: wait for batch done, or POST /api/stop" };
+  now = () => "starting";
   const queue = seating(run, run.practice ? [] : liveIds());
   const refused = typeof queue === "string" ? queue : await bagsRefusal(queue).catch((err) => `the bags could not be checked: ${(err as Error).message.slice(0, 200)}`);
   if (typeof queue === "string" || refused) {
-    busy = false;
+    now = null;
     return { refused: refused! };
   }
   return { done: batch(queue, !run.practice) };
@@ -204,6 +206,7 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
     const arrived: Seat[] = [];
     const opening = new Set<Promise<void>>();
     const ended: { seat: Seat; due: number }[] = [];
+    now = () => (seats.length ? "playing" : !ended.length && (queue.length || opening.size) ? "starting" : "claiming");
     const again = (id: string) => (retry(id) ? queue.unshift({ dungeon: dungeonOf(id), resumed: id }) : (queue.length = 0));
     const rides = (q: Queued) => live && !q.resumed && !DUNGEONS[q.dungeon].pool;
     const join = (id: string, strk = 0) => {
@@ -225,8 +228,8 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
       }
       for (const done of ended.filter((e) => e.due <= Date.now() || (!seats.length && !opening.size))) {
         await new Promise((r) => setTimeout(r, Math.max(0, done.due - Date.now())));
-        ended.splice(ended.indexOf(done), 1);
         await settle(done.seat.table.game.id, done.seat.row).catch(failed);
+        ended.splice(ended.indexOf(done), 1);
       }
       while (!stopping && queue.length && seats.length + opening.size < SEATS && !rides(queue[0])) {
         const next = queue.shift()!;
@@ -271,14 +274,15 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
           continue;
         }
         if (seat.failed) seat.ending = `failed: ${seat.failed}`;
+        if (game.chain && seat.state.over) ended.push({ seat, due: Date.now() + CLAIM_DELAY_MS });
         await close(seat);
         if (unfinished) queue.length = 0;
-        if (game.chain && seat.state.over) ended.push({ seat, due: Date.now() + CLAIM_DELAY_MS });
       }
     }
   } finally {
+    now = () => "claiming";
     await sweep;
-    busy = false;
+    now = null;
     emit({ kind: "status", text: "batch done" });
   }
 }
@@ -287,6 +291,6 @@ export function halt(): void {
   stopping = true;
 }
 
-export function running(): boolean {
-  return busy;
+export function stage(): Stage | null {
+  return now?.() ?? null;
 }

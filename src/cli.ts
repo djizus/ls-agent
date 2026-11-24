@@ -116,7 +116,7 @@ const commands: Record<string, Command> = {
     help: "whether a run is going, whether the service accepts this key for actions, the live games, and the cycle's last step",
     async run() {
       const s = JSON.parse(await call("/api/status"));
-      console.log(s.running ? "a run is going" : "no run is going");
+      console.log(s.going ? `a run is going: ${s.going}` : "no run is going");
       console.log(await call("/api/auth").then(() => "actions: this key is accepted", (err: Error) => `actions: refused, ${err.message}`));
       for (const g of s.live) console.log(`game ${g.id}, ${g.dungeon}: level ${g.level ?? "-"}, ${g.beasts} named kills`);
       if (s.cycle.text) console.log(`cycle${s.cycle.on ? "" : ", last"}: ${s.cycle.text}`);
@@ -127,7 +127,7 @@ const commands: Record<string, Command> = {
     help: "follows the run going now until its batch is done, or the cycle until its end",
     async run() {
       const s = JSON.parse(await call("/api/status"));
-      if (!s.running && !s.cycle.on) return console.log("no run is going");
+      if (!s.going) return console.log("no run is going");
       await follow(async () => {}, s.cycle.on ? cycleDone : batchDone);
     },
   },

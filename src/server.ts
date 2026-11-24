@@ -6,8 +6,8 @@ import { BAG_RANKING, BEASTS_TO, DUNGEONS, HOST, PORT, STRK, STRK_FLOOR, SURVIVO
 import { db } from "./db.ts";
 import { ITEMS } from "./items.ts";
 import { z } from "zod";
-import { RUN, play, running, slain } from "./runner.ts";
-import { CYCLE, cycleStatus, startCycle, stopCycle } from "./cycle.ts";
+import { RUN, play, slain } from "./runner.ts";
+import { CYCLE, cycleStatus, going, startCycle, stopCycle } from "./cycle.ts";
 import { enrich, namedKills, seated, snapshot } from "./play.ts";
 import { balanceOf, deploy, isDeployed, keys, strkBalance } from "./wallet.ts";
 import { affixes, claimableKill, inventory, pendingClaims, sellPrices, worth } from "./beasts.ts";
@@ -156,6 +156,8 @@ const TOOLS: Record<string, (body: Record<string, string>) => Promise<unknown>> 
   },
 };
 
+const GOING = "a run or a cycle is going: wait for it to end, or stop it";
+
 const digest = (text: string) => createHash("sha256").update(text).digest();
 
 function refusal(req: IncomingMessage): [number, string] | null {
@@ -184,11 +186,11 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<unknown
   if (url.pathname === "/api/play" && req.method === "POST") {
     const run = RUN.safeParse(await json(req).catch(() => undefined));
     if (!run.success) return res.writeHead(400).end(z.prettifyError(run.error));
-    if (cycleStatus().on) return res.writeHead(409).end("a cycle is running: wait for it to end, or stop it");
+    if (going()) return res.writeHead(409).end(GOING);
     const started = await play(run.data);
     return "refused" in started ? res.writeHead(409).end(started.refused) : res.end("ok");
   }
-  if (url.pathname === "/api/cycle" && req.method === "POST") return startCycle() ? res.end("ok") : res.writeHead(409).end("a run or a cycle is going");
+  if (url.pathname === "/api/cycle" && req.method === "POST") return startCycle() ? res.end("ok") : res.writeHead(409).end(GOING);
   if (url.pathname === "/api/stop" && req.method === "POST") {
     stopCycle();
     return res.end("ok");
@@ -209,7 +211,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<unknown
   }
   if (url.pathname === "/api/status") {
     const rows = db.prepare(`SELECT id, dungeon, game_id FROM (${games()}) WHERE live ORDER BY id`).all() as { id: number }[];
-    return reply(res, { running: running(), cycle: cycleStatus(), live: rows.map((g) => ({ ...g, level: snapshot(seated(g.id))?.level ?? null, beasts: slain(g.id) })) });
+    return reply(res, { going: going(), cycle: cycleStatus(), live: rows.map((g) => ({ ...g, level: snapshot(seated(g.id))?.level ?? null, beasts: slain(g.id) })) });
   }
   if (url.pathname === "/api/state") return reply(res, snapshot() ?? null);
   if (url.pathname === "/api/games") {

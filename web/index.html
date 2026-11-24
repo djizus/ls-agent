@@ -427,7 +427,7 @@ addEventListener("click", (e) => {
 const KEY = "playKey";
 const run = { open: false, key: keep(KEY), beasts: 0, caps: new Map(), said: "", bad: false, ask: null, rows: "" };
 const canPlay = () => !!run.key || location.hash === "#play";
-const busy = () => lives().length > 0 || !!data.cycle?.on;
+const GOING = { starting: "The run is starting its games.", playing: "The run is playing its games.", claiming: "The games have ended: the run is claiming their beasts, a minute after each game ends. Play comes back when it is done.", cycle: "The cycle is between its steps." };
 const forPlay = () => [...(data.bags?.rows ?? [])].sort((a, b) => (b.kills ?? -1) - (a.kills ?? -1)).slice(0, BAGS);
 const perGame = (mode) => { const f = data.summary?.find((x) => x.mode === mode); return f?.games ? f.strk / f.games : null; };
 const amount = (n, unit) => (n == null || isNaN(n) ? `? ${unit}` : `${round(n, n < 10 ? 1 : 0)} ${unit}`);
@@ -484,8 +484,8 @@ function sync() {
   const c = cost(run.beasts, run.caps.size);
   const spendable = w?.strk === undefined ? null : Math.max(0, w.strk - w.floor);
   const short = (need, have) => (have != null && need > have ? "bad" : "");
-  put(el.querySelector("[data-spend]"), run.beasts || run.caps.size ? `About <span class="${short(c.strk, spendable)}">${amount(c.strk, "STRK")}</span> in moves, of ${amount(spendable, "STRK")} spendable${run.caps.size ? `, and <span class="${short(c.survivor, w?.survivor)}">${amount(c.survivor, "SURVIVOR")}</span> for bags, of ${amount(w?.survivor, "SURVIVOR")} held` : ""}${isNaN(c.usd) ? "" : `: $${round(c.usd, 2)} at today's prices`}.` : `<span class="dim">Pick Beast games or bags. Moves cost what past games cost on average.</span>`);
-  const going = busy();
+  const going = data.status?.going;
+  put(el.querySelector("[data-spend]"), GOING[going] ? `<span class="gold">${GOING[going]}</span>` : run.beasts || run.caps.size ? `About <span class="${short(c.strk, spendable)}">${amount(c.strk, "STRK")}</span> in moves, of ${amount(spendable, "STRK")} spendable${run.caps.size ? `, and <span class="${short(c.survivor, w?.survivor)}">${amount(c.survivor, "SURVIVOR")}</span> for bags, of ${amount(w?.survivor, "SURVIVOR")} held` : ""}${isNaN(c.usd) ? "" : `: $${round(c.usd, 2)} at today's prices`}.` : `<span class="dim">Pick Beast games or bags. Moves cost what past games cost on average.</span>`);
   put(el.querySelector("[data-acts]"), run.ask ? `<button type="button" class="go" data-act="yes">Spend</button><button type="button" data-act="back">Back</button>` : `<button type="button" class="go" data-act="play" ${going || !(run.beasts || run.caps.size) ? "disabled" : ""}>Play</button><button type="button" data-act="cycle" ${going || !data.cycle ? "disabled" : ""}>Cycle</button>${going ? `<button type="button" class="stop" data-act="stop">Stop</button>` : ""}`);
   put(el.querySelector("[data-said]"), run.ask ? `<span class="gold">${esc(run.ask.text)}</span>` : run.said ? `<span class="${run.bad ? "bad" : "dim"}">${esc(run.said)}</span>` : "");
   pagers();
@@ -569,8 +569,8 @@ let due;
 const soon = () => { clearTimeout(due); due = setTimeout(load, ROUND_MS); };
 
 async function load() {
-  const [games, summary] = await Promise.all([get("/api/games"), get("/api/summary")]);
-  Object.assign(data, { games: games ?? data.games, summary: summary ?? data.summary });
+  const [games, summary, status] = await Promise.all([get("/api/games"), get("/api/summary"), get("/api/status")]);
+  Object.assign(data, { games: games ?? data.games, summary: summary ?? data.summary, status: status ?? data.status });
   for (const id of seen.keys()) if (!lives().some((g) => g.id === id)) seen.delete(id);
   for (const g of lives()) {
     if (seen.has(g.id)) continue;
@@ -615,7 +615,7 @@ const source = new EventSource("/events");
 source.onopen = load;
 source.onmessage = (m) => {
   const e = JSON.parse(m.data);
-  if (e.kind === "cycle") { data.cycle = e; return render(); }
+  if (e.kind === "cycle") { data.cycle = { ...data.cycle, ...e }; return load(); }
   if (e.kind === "status") return load();
   if (seen.has(e.row)) { track(e); render(); }
   if (e.kind === "state" && lives().length) soon();

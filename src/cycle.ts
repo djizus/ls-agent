@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { BAG_RANKING, DUNGEONS, dungeonOf } from "./config.ts";
 import { emit } from "./events.ts";
 import { bagOf, forSale, liveIds, poolIds } from "./live.ts";
-import { halt, play, running } from "./runner.ts";
+import { halt, play, stage } from "./runner.ts";
 
 export const CYCLE = { beastGames: 40, bagCapSurvivor: 100 };
 
@@ -22,6 +22,8 @@ const say = (text: string, on = true): void => {
 };
 
 export const cycleStatus = () => last;
+
+export const going = () => stage() ?? (cycling ? "cycle" : null);
 
 async function loot(): Promise<string> {
   const unfinished = liveIds().find((id) => dungeonOf(id) === "lootBag");
@@ -51,7 +53,7 @@ async function run(): Promise<void> {
 }
 
 export function startCycle(): boolean {
-  if (cycling || running()) return false;
+  if (going()) return false;
   cycling = true;
   stopped = false;
   void run();
