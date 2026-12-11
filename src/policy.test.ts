@@ -37,12 +37,12 @@ test("a kept piece of a better tier is worn when the worn one is maxed", () => {
   assert.deepEqual(plan(state({ equipment: [gear(PLATE_MAIL, 19)], bag: [gear(HOLY_CHESTPLATE, 1)] })).actions, [{ type: "explore" }]);
 });
 
-test("a tier 1 weapon replaces the worn one only when it would catch up by greatness 5, or the worn one is maxed", () => {
+test("a tier 1 weapon replaces the worn one only when it would catch up by greatness 10, or the worn one is maxed", () => {
   const buys = (worn: number, greatness: number, offered: number) =>
     plan(state({ equipment: [gear(worn, greatness)], market: [offer(offered, 10)] })).actions.some((a) => a.type === "buy" && a.item === offered);
   assert.equal(buys(SHORT_SWORD, 20, KATANA), true);
-  assert.equal(buys(SCIMITAR, 8, KATANA), true);
-  assert.equal(buys(SCIMITAR, 9, KATANA), false);
+  assert.equal(buys(SCIMITAR, 16, KATANA), true);
+  assert.equal(buys(SCIMITAR, 17, KATANA), false);
   assert.equal(buys(SCIMITAR, 20, KATANA), true);
   assert.equal(buys(SHORT_SWORD, 1, FALCHION), false);
 });
@@ -141,12 +141,12 @@ test("the weapon that wins the fight is taken up when that beats staying, the fr
   assert.deepEqual(plan(state({ ...carried, hits: weak })).actions, [{ type: "attack", tillHealth: 299 }]);
 });
 
-test("a stat point goes to vitality before dexterity while max health is not above 97 of 100 hits an explore can deal", () => {
+test("a stat point goes to vitality before dexterity while max health is not above 98 of 100 hits an explore can deal", () => {
   const slow = { stats: { ...stats, dexterity: 0 }, statUpgradesAvailable: 1 };
   const spent = (over: Parameters<typeof state>[0]) => plan(state({ ...slow, ...over })).actions[0];
-  assert.deepEqual(spent({ maxHealth: 413, health: 413 }), { type: "upgrade", stat: "vitality", amount: 1 });
-  assert.deepEqual(spent({ maxHealth: 414, health: 414 }), { type: "upgrade", stat: "dexterity", amount: 1 });
+  assert.deepEqual(spent({ maxHealth: 477, health: 477 }), { type: "upgrade", stat: "vitality", amount: 1 });
+  assert.deepEqual(spent({ maxHealth: 478, health: 478 }), { type: "upgrade", stat: "dexterity", amount: 1 });
   const armored = { equipment: [PLATE_MAIL, ...REST.map((g) => g.id)].map((id) => gear(id, 20)) };
-  assert.deepEqual(spent({ ...armored, maxHealth: 257, health: 257 }), { type: "upgrade", stat: "vitality", amount: 1 });
-  assert.deepEqual(spent({ ...armored, maxHealth: 258, health: 258 }), { type: "upgrade", stat: "dexterity", amount: 1 });
+  assert.deepEqual(spent({ ...armored, maxHealth: 293, health: 293 }), { type: "upgrade", stat: "vitality", amount: 1 });
+  assert.deepEqual(spent({ ...armored, maxHealth: 294, health: 294 }), { type: "upgrade", stat: "dexterity", amount: 1 });
 });
