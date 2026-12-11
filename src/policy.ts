@@ -168,7 +168,7 @@ export function plan(s: State): Plan {
   for (const a of upgrades) if (a.type === "upgrade") why.push(`+${a.amount} ${a.stat.slice(0, 3).toUpperCase()}`);
   const potion = potionPrice(s.level, stats.charisma);
   const fullHeal = potion * Math.ceil((s.maxHealth + 15 * (stats.vitality - s.stats.vitality)) / 10);
-  let gold = s.gold - potion * Math.ceil((s.maxHealth - s.health) / 10);
+  let gold = s.gold - (s.level < RULES.healFrom ? 0 : potion * Math.ceil((s.maxHealth - s.health) / 10));
   const price = (m: Offer) => Math.max(1, m.price - (stats.charisma - s.stats.charisma));
   const bag = [...s.bag];
   let room = BAG_SIZE - bag.length;

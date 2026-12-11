@@ -53,6 +53,12 @@ test("an armor upgrade is bought with the gold left after a full heal now and ha
   assert.deepEqual(plan(state({ ...maxed, gold: 18 })).actions, [{ type: "potions", qty: 4 }, { type: "explore" }]);
 });
 
+test("below level 5 no gold is kept back to heal: an empty slot is filled with all of it", () => {
+  const bare = { market: [offer(HOLY_CHESTPLATE, 10)], health: 60, gold: 10 };
+  assert.deepEqual(plan(state({ ...bare, level: 4 })).actions.filter((a) => a.type === "buy"), [{ type: "buy", item: HOLY_CHESTPLATE, equip: true }]);
+  assert.deepEqual(plan(state({ ...bare, level: 5 })).actions.filter((a) => a.type === "buy"), []);
+});
+
 test("a maxed ring makes way for the next one, bought only with two full heals of gold to spare", () => {
   const maxed = { equipment: [gear(TITANIUM_RING, 20)], market: [offer(GOLD_RING, 10)] };
   assert.deepEqual(plan(state({ ...maxed, gold: 30 })).actions, [{ type: "buy", item: GOLD_RING, equip: true }, { type: "explore" }]);

@@ -105,8 +105,8 @@ How the rules play on the local copy of the game, where games cost nothing:
 
 | Dungeon | Games | Average level | Reach level 30 | Named beasts a game |
 |---|---|---|---|---|
-| Beast Mode | 10,000 | 16.1 | 8.4% | 2 |
-| Loot Bag | 10,000 | 18.1 | 10.3% | 2.8 |
+| Beast Mode | 10,000 | 16.2 | 8.8% | 2 |
+| Loot Bag | 10,000 | 18.1 | 10.5% | 2.9 |
 
 How the real games went:
 
@@ -119,7 +119,7 @@ What the real games cost for their moves and loot bags, in dollars at today's pr
 
 | Dungeon | Spent | Per game | Per named beast killed |
 |---|---|---|---|
-| Beast Mode | 1,200 STRK ($48.5) | 1.2 STRK ($0.05) | $0.03 |
+| Beast Mode | 1,200 STRK ($48.9) | 1.2 STRK ($0.05) | $0.03 |
 | Loot Bag | 60 STRK + 1,203 SURVIVOR ($47) | 3 STRK + 60.1 SURVIVOR ($2.35) | $0.45 |
 
 ## Feature map

@@ -8,5 +8,6 @@
   "fightRisk": 0.35,
   "swapGain": 0.05,
   "weaponReserve": 3,
-  "healthFloor": 0.98
+  "healthFloor": 0.98,
+  "healFrom": 5
 }
