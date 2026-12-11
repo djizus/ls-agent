@@ -84,6 +84,24 @@ test("a fight that can be lost is taken one exchange at a time, while winning it
   assert.deepEqual(plan(state({ beast: beast(1000), hits: hits(4, 200, 400), health: 100, stats: { ...stats, dexterity: 0 } })).actions, [{ type: "attack", tillHealth: 99 }]);
 });
 
+const warlock = (health: number, suffix = "Whisper") => ({ ...beast(health), id: 1, name: `"Pain ${suffix}" Warlock`, baseName: "Warlock", type: "Magic" as const, specialPrefix: "Pain", specialSuffix: suffix, isCollectable: true });
+
+test("the Pain Whisper Warlock is fought whenever a win is possible, however long the fight, and fled only when none is", () => {
+  const sure = { level: 40, stats: { ...stats, dexterity: 40 }, health: 100 };
+  assert.deepEqual(plan(state({ ...sure, beast: beast(100), hits: hits(50, 10, 200) })).actions, [{ type: "flee" }]);
+  assert.deepEqual(plan(state({ ...sure, beast: warlock(100), hits: hits(50, 10, 200) })).actions, [{ type: "attack", tillHealth: 99 }]);
+  assert.deepEqual(plan(state({ ...sure, beast: warlock(100, "Bane"), hits: hits(50, 10, 200) })).actions, [{ type: "flee" }]);
+  assert.deepEqual(plan(state({ ...sure, beast: beast(1000), hits: hits(10, 0, 0) })).actions, [{ type: "flee" }]);
+  assert.deepEqual(plan(state({ ...sure, beast: warlock(1000), hits: hits(10, 0, 0) })).actions, [{ type: "attack" }]);
+  assert.deepEqual(plan(state({ ...sure, beast: warlock(100), hits: hits(1, 100, 200) })).actions, [{ type: "flee" }]);
+});
+
+test("against the Pain Whisper Warlock any weapon in the bag that makes a win likelier is taken, whatever its tier", () => {
+  const armed = { bag: [gear(SCIMITAR, 10)], health: 100, hits: { ...hits(10, 60, 60), arms: [{ id: SCIMITAR, hit: { normal: 150, crit: 300 } }] } };
+  assert.deepEqual(plan(state({ ...armed, beast: beast(140) })).actions, [{ type: "flee" }]);
+  assert.deepEqual(plan(state({ ...armed, beast: warlock(140) })).actions, [{ type: "equip", item: SCIMITAR }]);
+});
+
 test("a move never holds more than 15 actions: a purchase that does not fit waits", () => {
   const better = [17, 22, 27, 32, 37];
   const busy = state({

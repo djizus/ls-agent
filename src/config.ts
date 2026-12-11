@@ -20,6 +20,7 @@ export const EKUBO_ROUTER = "0x0199741822c2dc722f6f605204f35e56dbc23bceed5481816
 export const USDC = "0x033068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb";
 export const EKUBO_QUOTER = "https://prod-api-quoter.ekubo.org/23448594291968334";
 export const STRK_FLOOR = 20;
+export const BOUNTY = { prefix: "Pain", suffix: "Whisper", name: "Warlock" };
 export const TICKET_BATCH = 10;
 export const TICKET_BATCH_MAX_STRK = 2;
 export const GAME_API = "https://api-v2-next.up.railway.app";

@@ -6,6 +6,7 @@ import { greatness } from "./combat.ts";
 import { potionPrice } from "./items.ts";
 import { shape, type State } from "./play.ts";
 import { RULES } from "./rules.ts";
+import { BOUNTY } from "./config.ts";
 
 const RINGS = ["Titanium Ring", "Silver Ring", "Gold Ring", "Platinum Ring", "Bronze Ring"];
 
@@ -34,11 +35,11 @@ type Blow = { damage: number; chance: number };
 
 const memo = { won: new Float64Array(0), stamp: new Int32Array(0), round: 0 };
 
-function odds(mine: Blow[], theirs: Blow[], flee: number, health: number, beast: number) {
+function odds(mine: Blow[], theirs: Blow[], flee: number, health: number, beast: number, rounds = MAX_ROUNDS) {
   const merged = new Map<number, number>();
   for (const x of theirs) merged.set(x.damage, (merged.get(x.damage) ?? 0) + x.chance);
   const strikes = [...merged].map(([damage, chance]) => ({ damage, chance }));
-  const reach = Math.max(...mine.map((m) => m.damage)) * MAX_ROUNDS;
+  const reach = Math.max(...mine.map((m) => m.damage)) * rounds;
   const size = (health + 1) * (beast + 1);
   if (memo.won.length < size) Object.assign(memo, { won: new Float64Array(size), stamp: new Int32Array(size), round: 0 });
   const { won, stamp } = memo;
@@ -69,7 +70,7 @@ function odds(mine: Blow[], theirs: Blow[], flee: number, health: number, beast:
   };
   return {
     strikes,
-    win: (h: number, b: number) => (reach < b ? 0 : fight(h, b, MAX_ROUNDS)),
+    win: (h: number, b: number) => (reach < b ? 0 : fight(h, b, rounds)),
     escape: (health: number) => (flee <= 0 || flee >= 1 ? Math.max(0, Math.min(1, flee)) : run(health)),
   };
 }
@@ -108,10 +109,12 @@ export function plan(s: State): Plan {
     const blows = (hits: { normal: number; crit: number }[]) => hits.flatMap((h) => [{ damage: h.normal, chance: (1 - crit) / ARMOR.length }, { damage: h.crit, chance: crit / ARMOR.length }]);
     const theirs = blows(s.hits.theirs);
     const flee = s.stats.dexterity >= s.level ? 1 : s.stats.dexterity / s.level;
-    const asWorn = odds(mine, theirs, flee, s.health, s.beast.health);
+    const bounty = s.beast.baseName === BOUNTY.name && s.beast.specialPrefix === BOUNTY.prefix && s.beast.specialSuffix === BOUNTY.suffix;
+    const rounds = bounty ? Infinity : MAX_ROUNDS;
+    const asWorn = odds(mine, theirs, flee, s.health, s.beast.health, rounds);
     const win = asWorn.win(s.health, s.beast.health);
     const escape = asWorn.escape(s.health);
-    const fight = win + RULES.fightRisk >= escape;
+    const fight = bounty ? win > 0 : win + RULES.fightRisk >= escape;
     const pct = (n: number) => `${Math.round(100 * n)}%`;
     const spare = (slot: string, i: number) =>
       s.bag
@@ -121,9 +124,9 @@ export function plan(s: State): Plan {
         .sort((a, b) => a.hit.normal - b.hit.normal)[0];
     const better = ARMOR.map(spare);
     const arms = s.bag
-      .filter((g) => g.slot === "weapon" && g.tier === 1)
+      .filter((g) => g.slot === "weapon" && (bounty || g.tier === 1))
       .map((g) => ({ g, hit: s.hits!.arms.find((x) => x.id === g.id)!.hit }))
-      .filter((x) => x.hit.normal > s.hits!.yours.normal);
+      .filter((x) => x.hit.normal > s.hits!.yours.normal || (bounty && x.hit.crit > s.hits!.yours.crit));
     if (win < SURE && (better.some(Boolean) || arms.length)) {
       const armor = better.flatMap((x) => (x ? [x.g] : []));
       const sets = [{ gear: [] as Gear[], hits: theirs }, ...(armor.length ? [{ gear: armor, hits: blows(ARMOR.map((_, i) => better[i]?.hit ?? s.hits!.theirs[i])) }] : [])];
@@ -132,11 +135,12 @@ export function plan(s: State): Plan {
         .flatMap((blade) => sets.map((set) => ({ gear: [...blade.gear, ...set.gear], blade: blade.hits, set: set.hits })))
         .filter((o) => o.gear.length)
         .map((o) => {
-          const after = odds(o.blade, o.set, flee, s.health, s.beast!.health);
-          return { gear: o.gear, value: after.strikes.reduce((sum, x) => sum + (x.damage < s.health ? x.chance * Math.max(after.win(s.health - x.damage, s.beast!.health) + RULES.fightRisk, after.escape(s.health - x.damage)) : 0), 0) };
+          const after = odds(o.blade, o.set, flee, s.health, s.beast!.health, rounds);
+          const worth = (h: number) => (bounty ? after.win(h, s.beast!.health) : Math.max(after.win(h, s.beast!.health) + RULES.fightRisk, after.escape(h)));
+          return { gear: o.gear, value: after.strikes.reduce((sum, x) => sum + (x.damage < s.health ? x.chance * worth(s.health - x.damage) : 0), 0) };
         })
         .sort((a, b) => b.value - a.value);
-      if (options[0].value > Math.max(win + RULES.fightRisk, escape) + RULES.swapGain) return { actions: options[0].gear.map((g) => ({ type: "equip" as const, item: g.id })), why: `${pct(win)} to win as equipped, better with ${options[0].gear.map((g) => g.name).join(", ")}` };
+      if (options[0].value > (bounty ? win : Math.max(win + RULES.fightRisk, escape) + RULES.swapGain)) return { actions: options[0].gear.map((g) => ({ type: "equip" as const, item: g.id })), why: `${pct(win)} to win as equipped, better with ${options[0].gear.map((g) => g.name).join(", ")}` };
     }
     const attack: Action = win > SURE ? { type: "attack" } : { type: "attack", tillHealth: s.health - 1 };
     return { actions: [fight ? attack : { type: "flee" }], why: `${pct(win)} to win the fight, ${pct(escape)} to escape: ${fight ? "fight" : "flee"}` };
