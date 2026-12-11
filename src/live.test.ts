@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DUNGEONS, SURVIVOR } from "./config.ts";
-import { bagPurchase, forSale, heldGames, mintedSince, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
+import { bagPurchase, forSale, heldGames, mintedSince, poolIds, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
+import { provider } from "./wallet.ts";
 
 const POOL = DUNGEONS.lootBag.pool!;
 const ME = "0x123";
@@ -44,6 +45,14 @@ test("the second pass takes the pool's best bags by level and by named kills tha
 test("the pool's games of one bag are found by the bag number inside the game id", () => {
   assert.deepEqual(heldGames(HELD, 7806), ["0x0100000000001e7e00000400000000060000000001c878b901144c4a000161c1", "0x0100000000001e7e00000400000000060000000001c878ba01144c5600057861"]);
   assert.deepEqual(heldGames(HELD, 7962), []);
+});
+
+test("the pool's games are read page by page, every game it holds once, past the size one read can return", async () => {
+  const held = Number((await provider.callContract({ contractAddress: POOL, entrypoint: "num_ids_held", calldata: [] }))[0]);
+  const ids = await poolIds(POOL);
+  const games = Array.from({ length: (ids.length - 1) / 2 }, (_, i) => `${ids[1 + 2 * i]}:${ids[2 + 2 * i]}`);
+  assert.ok(held > 1000);
+  assert.deepEqual([Number(ids[0]), games.length, new Set(games).size], [held, held, held]);
 });
 
 test("a recorded pool quote reads as the full price with its fee and royalty", () => {

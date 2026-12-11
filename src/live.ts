@@ -105,7 +105,15 @@ export function forSale<Row extends { bag: number }>(rows: Row[], ids: string[])
   return rows.map((row) => ({ ...row, n: bags.filter((bag) => bag === row.bag).length })).filter((row) => row.n);
 }
 
-export const poolIds = (pool: string): Promise<string[]> => provider.callContract({ contractAddress: pool, entrypoint: "get_all_ids", calldata: [] });
+const POOL_PAGE = 500;
+
+export async function poolIds(pool: string): Promise<string[]> {
+  const read = (entrypoint: string, calldata: (string | number)[] = []) => provider.callContract({ contractAddress: pool, entrypoint, calldata: calldata.map(String) });
+  const held = Number((await read("num_ids_held"))[0]);
+  const pages = await Promise.all(Array.from({ length: Math.ceil(held / POOL_PAGE) }, (_, i) => read("get_ids", [i * POOL_PAGE, 0, Math.min(held, (i + 1) * POOL_PAGE), 0])));
+  const ids = pages.flatMap((page) => page.slice(1));
+  return [String(ids.length / 2), ...ids];
+}
 
 export function readQuote(out: string[]): BagQuote {
   if (BigInt(out[0]) !== 0n) throw new Error(`the pool cannot price a bag (curve error ${Number(out[0])})`);
