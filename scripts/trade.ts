@@ -1,5 +1,5 @@
 import { hash } from "starknet";
-import { describe, strkPerEth } from "../src/beasts.ts";
+import { describe, quoteSale, strkPerEth } from "../src/beasts.ts";
 import { DUNGEONS } from "../src/config.ts";
 import { head } from "../src/live.ts";
 import { DAY, TIERS, TRADE, type Market, curveOf, poolEvents, recentPrice, salesOf, sellable, stakeWorth } from "../src/trade.ts";
@@ -7,7 +7,6 @@ import { provider } from "../src/wallet.ts";
 
 const d = DUNGEONS.lootBag;
 const FIRST_BLOCK = 18_100_000;
-const PAID = 0.95;
 const STEP = DAY / 4;
 const LOT = 20;
 const WAITS = [14, 21, 28];
@@ -19,11 +18,11 @@ const starts = (from: number, to: number) => Array.from({ length: Math.max(0, Ma
 
 const [rate, block] = await Promise.all([strkPerEth(), head()]);
 const now = (await provider.getBlock(block)).timestamp;
-type Pool = { sales: ReturnType<typeof salesOf>; curve: ReturnType<typeof curveOf>; perDay: number };
+type Pool = { sales: ReturnType<typeof salesOf>; curve: ReturnType<typeof curveOf>; perDay: number; paid: number };
 const load = async (address: string): Promise<Pool> => {
-  const [events, delta] = await Promise.all([poolEvents(address, FIRST_BLOCK), provider.callContract({ contractAddress: address, entrypoint: "delta", calldata: [] })]);
-  const curve = curveOf(BigInt(delta[0]));
-  return { sales: salesOf(events), curve, perDay: curve.doublings / Math.log2(curve.step) };
+  const [events, quote] = await Promise.all([poolEvents(address, FIRST_BLOCK), quoteSale(address)]);
+  const curve = curveOf(quote.delta);
+  return { sales: salesOf(events), curve, perDay: curve.doublings / Math.log2(curve.step), paid: quote.paid };
 };
 const pools: { normal: Pool[]; mega: Pool[] } = { normal: [], mega: [] };
 for (const tier of TIERS) for (const kind of ["normal", "mega"] as const) pools[kind].push(await load(d.sell![kind][tier - 1]));
@@ -32,7 +31,7 @@ const price = (p: Pool, at: number) => {
   const last = p.sales.filter((s) => s.at <= at).at(-1)!;
   return last.after * 2 ** ((p.curve.doublings * (at - last.at)) / DAY);
 };
-const market = (p: Pool, at: number): Market => ({ price: price(p, at) * PAID * rate, step: p.curve.step, perDay: p.perDay, recent: recentPrice(p.sales, at) * PAID * rate });
+const market = (p: Pool, at: number): Market => ({ price: price(p, at) * p.paid * rate, step: p.curve.step, perDay: p.perDay, recent: recentPrice(p.sales, at) * p.paid * rate });
 
 const errors = [...pools.normal, ...pools.mega].flatMap((p) => p.sales.slice(1).map((s, i) => Math.abs((p.sales[i].after * 2 ** ((p.curve.doublings * (s.at - p.sales[i].at)) / DAY)) / s.before - 1)));
 console.log(`the price formula against ${errors.length} real sales: largest error ${(100 * Math.max(...errors)).toFixed(2)}%`);

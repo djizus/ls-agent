@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hash } from "starknet";
-import { type Beast, describe } from "./beasts.ts";
+import { type Beast, describe, quoteSale } from "./beasts.ts";
 import { BEAST_NFT, DUNGEONS } from "./config.ts";
 import { DAY, TRADE, type Market, choose, curveOf, recentPrice, salesOf, sellable, stakeWorth, tradeCalls, waitOf } from "./trade.ts";
 import { provider } from "./wallet.ts";
@@ -96,6 +96,12 @@ test("one transaction transforms, then approves and stakes, then approves and se
     { contractAddress: BEAST_NFT, entrypoint: "approve", calldata: ["0xf", "0x9", "0x0"] },
     { contractAddress: "0xf", entrypoint: "swap_nfts_for_token_with_property_check", calldata: ["0x2", "0x8", "0x0", "0x9", "0x0", "0xff", "0x0", "0xme", "0x0", "0x0", "0x0"] },
   ]);
+});
+
+test("what a pool says it pays for a beast is after its own fee and the collection's royalty", async () => {
+  const quote = await quoteSale(DUNGEONS.lootBag.sell!.normal[0]);
+  assert.ok(quote.royalty > 0n && quote.protocolFee > 0n);
+  assert.equal(quote.paid.toFixed(4), "0.9025");
 });
 
 test("the wait worked out from a species' reserved places is the contract's", async () => {

@@ -61,8 +61,7 @@ export async function poolEvents(pool: string, from: number): Promise<Raw[]> {
 async function market(pool: string, from: number, rate: number, now: number): Promise<Market> {
   const [quote, events] = await Promise.all([quoteSale(pool), poolEvents(pool, from)]);
   const curve = curveOf(quote.delta);
-  const paid = Number(quote.price) / Number(quote.price + quote.royalty + quote.protocolFee);
-  return { price: (Number(quote.price) / 1e18) * rate, step: curve.step, perDay: curve.doublings / Math.log2(curve.step), recent: recentPrice(salesOf(events), now) * paid * rate };
+  return { price: (Number(quote.price) / 1e18) * rate, step: curve.step, perDay: curve.doublings / Math.log2(curve.step), recent: recentPrice(salesOf(events), now) * quote.paid * rate };
 }
 
 export function sellable(m: Pick<Market, "price" | "step" | "recent">, held: number): number {

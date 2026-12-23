@@ -141,9 +141,12 @@ export async function strkPerEth(): Promise<number> {
   return Number(BigInt(((await res.json()) as { total_calculated: string }).total_calculated)) / Number(PROBE);
 }
 
-export async function quoteSale(pool: string): Promise<ReturnType<typeof readQuote> & { delta: bigint }> {
-  const out = await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: ["0x0", "0x0", "0x1", "0x0"] });
-  return { ...readQuote(out), delta: BigInt(out[2]) };
+const EXISTING_BEAST = 0x2a40008c01422e40001c9429201306417000000000002002020ae0357n;
+
+export async function quoteSale(pool: string): Promise<ReturnType<typeof readQuote> & { delta: bigint; paid: number }> {
+  const out = await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: [...u256(EXISTING_BEAST), "0x1", "0x0"] });
+  const quote = readQuote(out);
+  return { ...quote, delta: BigInt(out[2]), paid: Number(quote.price) / Number(quote.price + quote.royalty + quote.protocolFee) };
 }
 
 export async function sellPrices(): Promise<Prices> {
