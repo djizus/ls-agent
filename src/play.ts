@@ -220,7 +220,7 @@ export const leave = (t: Table): void => void tables.splice(tables.indexOf(t), 1
 
 export const current = (t: Table): State => state(t);
 
-type Committed = { state: State; strk: number } | { error: Error };
+type Committed = { state: State; strk: number } | { error: Error; own: boolean };
 
 export async function commit(moves: { table: Table; actions: Action[] }[], starts?: Starts): Promise<{ committed: Committed[]; started: string[] | { error: Error }; strk: number }> {
   const live = moves.filter((m) => m.table.game.chain);
@@ -228,11 +228,11 @@ export async function commit(moves: { table: Table; actions: Action[] }[], start
   const committed = moves.map((m): Committed => {
     try {
       const moved = m.table.game.chain ? sent.moved[live.indexOf(m)] : { snapshot: act(m.table.game, m.actions), strk: 0 };
-      if ("error" in moved) throw moved.error;
+      if ("error" in moved) return { error: new Error(revertReason(moved.error)), own: moved.own };
       m.table.last = moved.snapshot;
       return { state: state(m.table), strk: moved.strk };
     } catch (err) {
-      return { error: new Error(revertReason(err)) };
+      return { error: new Error(revertReason(err)), own: true };
     }
   });
   return { committed, started: "error" in sent.started ? { error: new Error(revertReason(sent.started.error)) } : sent.started, strk: sent.strk };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DUNGEONS, SETTLED_CHECK_EVERY, SURVIVOR } from "./config.ts";
-import { bagPurchase, commitCall, forSale, heldGames, mintedSince, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
+import { bagPurchase, blame, commitCall, forSale, heldGames, mintedSince, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
 
 const POOL = DUNGEONS.lootBag.pool!;
 const ME = "0x123";
@@ -91,4 +91,14 @@ test("a game's first commit in a process and every 16th commit go through commit
 test("nothing is committed to a game the engine says is over", () => {
   const over = { id: "0x7", packets: [1n], chain: { blocks: [], hashes: [], rolling: 1n }, local: { over: true } } as unknown as Parameters<typeof commitCall>[0];
   assert.throws(() => commitCall(over, 5n, true), /the game is over/);
+});
+
+test("a refusal is a game's own only when that game was sent or simulated alone", () => {
+  const error = new Error("already settled");
+  const ok = { revert: null };
+  assert.deepEqual(blame(error, 1), [{ error, own: true }]);
+  assert.deepEqual(blame(error, 2), [{ error, own: false }, { error, own: false }]);
+  assert.deepEqual(blame(error, 2, [ok, ok]), [{ error, own: false }, { error, own: false }]);
+  assert.deepEqual(blame(error, 2, [ok, { revert: "already settled" }]), [null, { error, own: true }]);
+  assert.deepEqual(blame(error, 2, [{ revert: "wrong chain" }, { revert: "already settled" }]), [{ error: new Error("wrong chain"), own: true }, { error, own: true }]);
 });

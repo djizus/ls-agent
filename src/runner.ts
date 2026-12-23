@@ -2,12 +2,11 @@ import { z } from "zod";
 import type { Action } from "./codec.ts";
 import { BEASTS_TO, DUNGEONS, SEATS, SURVIVOR, dungeonOf } from "./config.ts";
 import { db } from "./db.ts";
-import { adopt, bagMarket, bagOf, bagRefusal, collect, head, heldGames, liveIds, mintedSince, poolIds, sendBeasts, tickets, units, type Entry, type Starts } from "./live.ts";
+import { adopt, bagMarket, bagOf, bagRefusal, collect, forget, head, heldGames, liveIds, mintedSince, poolIds, sendBeasts, tickets, units, type Entry, type Starts } from "./live.ts";
 import { balanceOf, strkBalance } from "./wallet.ts";
 import { plan } from "./policy.ts";
 import { RULES, chosen, version, type Rules } from "./rules.ts";
 import { emit, subscribe } from "./events.ts";
-import { revertReason } from "./practice.ts";
 import { type State, type Table, auditGame, begin, namedSlain, commit, current, leave, phase, shape } from "./play.ts";
 
 const MAX_REJECTIONS = 3;
@@ -15,7 +14,9 @@ const LIVE_CHECK_MOVES = 100;
 const CLAIM_DELAY_MS = 60_000;
 const PACE_MS = Number(process.env.LS_PACE_MS ?? 0);
 
-type Seat = { table: Table; row: number; state: State; rules: Rules; rejections: number; ending?: string; failed?: string };
+type Seat = { table: Table; row: number; state: State; rules: Rules; rejections: number; settled?: boolean; ending?: string; failed?: string };
+
+const finished = (seat: Seat): boolean => seat.state.over || !!seat.settled;
 
 let stopping = false;
 let busy = false;
@@ -32,7 +33,7 @@ db.exec(`UPDATE games SET beasts = NULL WHERE beasts = 0 AND NOT ${RECORDED}`);
 for (const { id } of db.prepare(`SELECT id FROM games WHERE ended_at IS NOT NULL AND beasts IS NULL AND ${RECORDED}`).all() as { id: number }[])
   db.prepare("UPDATE games SET beasts = ? WHERE id = ?").run(slain(id), id);
 
-async function open(practiceId: string | undefined, seed: number, dungeon: string, entry?: Entry, resumed?: string, strk = 0): Promise<Seat> {
+export async function open(practiceId: string | undefined, seed: number, dungeon: string, entry?: Entry, resumed?: string, strk = 0): Promise<Seat> {
   const funds = () => (practiceId || resumed ? null : Promise.all([strkBalance(), balanceOf(SURVIVOR)]).then((held) => held.map(Number), () => null));
   const before = await funds();
   const table = await begin(practiceId, seed, DUNGEONS[dungeon], entry, resumed);
@@ -50,15 +51,17 @@ async function open(practiceId: string | undefined, seed: number, dungeon: strin
   if (strk) db.prepare("UPDATE games SET gas_strk = coalesce(gas_strk, 0) + ? WHERE id = ?").run(strk, row);
   table.row = row;
   emit({ kind: "status", text: `game ${row} on ${id.slice(-8)}`, row });
-  return { table, row, state: current(table), rules, rejections: 0 };
+  const state = current(table);
+  return { table, row, state, rules, rejections: 0, ending: state.over ? `died at level ${state.level}` : undefined };
 }
 
-async function close(seat: Seat): Promise<void> {
+export async function close(seat: Seat): Promise<void> {
   const { table, row, state } = seat;
   const drift = await auditGame(table).catch((err) => `audit failed: ${(err as Error).message.slice(0, 120)}`);
   if (drift) emit({ kind: "status", text: `CONTRACT MISMATCH: ${drift.slice(0, 300)}`, row });
   const ending = seat.ending ?? "stopped";
   db.prepare("UPDATE games SET ended_at = ?, level = ?, xp = ?, moves = ?, ending = ?, mismatches = ?, beasts = ? WHERE id = ?").run(Date.now(), state.level, state.xp, table.game.packets.length, ending, Number(!!drift), slain(row), row);
+  if (table.game.chain && finished(seat)) forget(table.game.id);
   emit({ kind: "status", text: `game ${row} ${ending}`, row, ending });
   leave(table);
 }
@@ -107,10 +110,10 @@ async function round(seats: Seat[], starts: Starts | undefined): Promise<{ start
   const { committed: results, started, strk } = await commit(sent.map((m) => ({ table: m.seat.table, actions: m.actions })), starts);
   for (const move of moves) {
     const { seat, actions } = move;
-    const result = sent.includes(move) ? results[sent.indexOf(move)] : { error: new Error("spend your stat points before anything else") };
+    const result = sent.includes(move) ? results[sent.indexOf(move)] : { error: new Error("spend your stat points before anything else"), own: true };
     if ("error" in result) {
       emit({ kind: "rejected", actions, reason: result.error.message, row: seat.row });
-      if (/already settled/.test(revertReason(result.error))) seat.ending = "stopped: the contract has settled this game";
+      if (result.own && /already settled/.test(result.error.message)) Object.assign(seat, { settled: true, ending: "stopped: the contract has settled this game" });
       else if (++seat.rejections === MAX_REJECTIONS) seat.ending = `stopped after ${MAX_REJECTIONS} rejected decisions`;
       continue;
     }
@@ -246,7 +249,7 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
       }
       const { started } = stopping
         ? { started: [] }
-        : await round(seats, starts ? { dungeon: DUNGEONS[queue[0].dungeon], games: starts } : undefined).then(
+        : await round(seats.filter((seat) => !seat.ending), starts ? { dungeon: DUNGEONS[queue[0].dungeon], games: starts } : undefined).then(
             (sent) => ({ started: "error" in sent.started ? sent.started : sent.started.map((id) => ({ id, strk: sent.strk })) }),
             (err: Error) => (seats.forEach((seat) => (seat.failed ??= err.message.slice(0, 200))), { started: starts ? { error: err } : [] }),
           );
@@ -262,7 +265,7 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
       }
       for (const seat of [...seats]) {
         const { game } = seat.table;
-        const unfinished = !!game.chain && !seat.state.over && !stopping;
+        const unfinished = !!game.chain && !finished(seat) && !stopping;
         if (!seat.failed) cleared(game.id);
         if (!stopping && !seat.ending && !seat.failed) continue;
         seats.splice(seats.indexOf(seat), 1);
@@ -275,7 +278,7 @@ async function batch(queue: Queued[], live: boolean): Promise<void> {
         if (seat.failed) seat.ending = `failed: ${seat.failed}`;
         await close(seat);
         if (unfinished) queue.length = 0;
-        if (game.chain && seat.state.over) ended.push({ seat, due: Date.now() + CLAIM_DELAY_MS });
+        if (game.chain && finished(seat)) ended.push({ seat, due: Date.now() + CLAIM_DELAY_MS });
       }
     }
   } finally {
