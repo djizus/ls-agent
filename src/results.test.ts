@@ -14,32 +14,25 @@ const section = resultsSection(
   names,
 );
 
-test("the Results section shows the benchmark and the real games per dungeon, with the record game", () => {
+test("the Results section shows the paid games with what they spent, and the benchmark, per dungeon", () => {
   assert.equal(section, [
     "## Results",
     "",
-    "As of 2026-11-22. `npm run stats` writes this section.",
+    "As of 2026-11-22, written by `npm run stats`.",
     "",
-    "How the rules play on the local copy of the game, where games cost nothing:",
+    "Paid games so far. Spent a game is the average for moves and loot bags when they were bought, with today's token prices for the dollars:",
+    "",
+    "| Dungeon | Games | Average level | Best level | Named beasts a game | Spent a game |",
+    "|---|---|---|---|---|---|",
+    "| Beast Mode | 3 | 24 | 30 | 3.7 | 1.5 STRK ($0.3) |",
+    "| Loot Bag | 1 | 20 | 20 | 3 | 1.5 STRK + 84 SURVIVOR ($8.7) |",
+    "",
+    "Practice games with the current rules, on fixed starts:",
     "",
     "| Dungeon | Games | Average level | Reach level 30 | Named beasts a game |",
     "|---|---|---|---|---|",
     "| Beast Mode | 10,000 | 16.2 | 8.7% | 2 |",
     "| Loot Bag | 10,000 | 18.1 | 9.7% | 2.6 |",
-    "",
-    "How the real games went:",
-    "",
-    "| Dungeon | Games | Average level | Best level | Named beasts a game | Beasts claimed | Record game |",
-    "|---|---|---|---|---|---|---|",
-    "| Beast Mode | 3 | 24 | 30 | 3.7 | 2 | level 30, 6 named beasts |",
-    "| Loot Bag | 1 | 20 | 20 | 3 | 1 | level 20, 3 named beasts |",
-    "",
-    "What the real games cost for their moves and loot bags, in dollars at today's prices:",
-    "",
-    "| Dungeon | Spent | Per game | Per named beast killed |",
-    "|---|---|---|---|",
-    "| Beast Mode | 5 STRK ($0.9) | 1.5 STRK ($0.3) | $0.08 |",
-    "| Loot Bag | 2 STRK + 84 SURVIVOR ($8.7) | 1.5 STRK + 84 SURVIVOR ($8.7) | $2.9 |",
     "",
   ].join("\n"));
 });

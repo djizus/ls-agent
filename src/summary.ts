@@ -24,7 +24,6 @@ export function dungeonFigures(ended: Ended[], dungeons: Record<string, { name: 
       best: record.level,
       slain: mean(games.flatMap((g) => (g.beasts === null ? [] : [g.beasts]))),
       claimed: games.reduce((sum, g) => sum + (g.claimed ?? 0), 0),
-      killed: games.reduce((sum, g) => sum + (g.beasts ?? 0), 0),
       strk: games.reduce((sum, g) => sum + (g.gas_strk ?? 0), 0),
       survivor: games.reduce((sum, g) => sum + (g.survivor ?? 0), 0),
       usd: usd ? games.reduce((sum, g) => sum + usd[0] * (g.gas_strk ?? 0) + usd[1] * (g.survivor ?? 0), 0) : null,
