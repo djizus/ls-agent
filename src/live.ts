@@ -272,7 +272,7 @@ export async function sendBeasts(to: string): Promise<{ beasts: number; transact
   return { beasts: calls.length, transaction: (await send(calls)).transaction_hash };
 }
 
-async function simulate(sender: string, txs: Call[][]): Promise<Simulated[]> {
+export async function simulate(sender: string, txs: Call[][]): Promise<Simulated[]> {
   const nonce = BigInt(await provider.getNonceForAddress(sender));
   const none = { max_amount: "0x0", max_price_per_unit: "0x0" };
   const res = await request(RPC_URL, {
