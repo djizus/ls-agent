@@ -7,7 +7,7 @@ import { provider } from "./wallet.ts";
 
 const TYPES = ["Magic", "Blade", "Bludgeon"];
 const KINDS: Record<string, string[]> = { beast: NAMES, lootBag: LOOT_NAMES };
-const PROBE = 10n ** 15n;
+const PROBE = 10n ** 18n;
 const BATCH = 8;
 const PAGE = 100;
 const hex = (n: bigint) => "0x" + n.toString(16);
