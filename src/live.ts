@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { hash, type Call } from "starknet";
 import { claims as pending } from "./beasts.ts";
-import { BEAST_NFT, DUNGEONS, EKUBO_QUOTER, EKUBO_ROUTER, GAME_CORE, RPC_URL, SETTLE_CHUNK, SETTLE_MAX_PACKETS, STRK, STRK_FLOOR, SURVIVOR, TICKET, TICKET_BATCH, TICKET_BATCH_MAX_STRK, USDC, VAR_DIR, type Dungeon, dungeonOf } from "./config.ts";
+import { BEAST_NFT, DUNGEONS, EKUBO_QUOTER, EKUBO_ROUTER, GAME_CORE, RPC_URL, SETTLE_CHUNK, SETTLE_MAX_PACKETS, SETTLED_CHECK_EVERY, STRK, STRK_FLOOR, SURVIVOR, TICKET, TICKET_BATCH, TICKET_BATCH_MAX_STRK, USDC, VAR_DIR, type Dungeon, dungeonOf } from "./config.ts";
 import { encodePacket, type Action } from "./codec.ts";
 import { fromSnapshot, replayLocal, step, toSnapshot } from "./engine/engine.ts";
 import { randomHash, startOf, type Game, type Snapshot } from "./practice.ts";
@@ -171,6 +171,8 @@ export async function mintedSince(block: number, owner = keys().address, to: num
 
 export const head = (): Promise<number> => provider.getBlockNumber();
 
+export const forget = (id: string): void => keep(liveIds().filter((other) => other !== id));
+
 export const adopt = (id: string): void => keep([...new Set([...liveIds(), id])]);
 
 const entryCalls = (d: Dungeon, games: number): Call[] => !games ? [] : [
@@ -334,27 +336,41 @@ export async function quote(id: string): Promise<{ owner: string; claims: number
 const START_MOVES = 8;
 
 type Move = { game: Game; actions: Action[] };
-type Moved = { snapshot: Snapshot; strk: number } | { error: unknown };
+type Refusal = { error: unknown; own: boolean };
+type Moved = { snapshot: Snapshot; strk: number } | Refusal;
 type Round = { moved: Moved[]; started: string[] | { error: unknown }; strk: number };
 
 export type Starts = { dungeon: Dungeon; games: number };
 
+export function blame(error: unknown, calls: number, alone?: Pick<Simulated, "revert">[]): (Refusal | null)[] {
+  if (!alone || alone.every((s) => s.revert === null)) return Array.from({ length: calls }, () => ({ error, own: calls === 1 }));
+  return alone.map((s) => (s.revert === null ? null : { error: new Error(s.revert), own: true }));
+}
+
+const settledChecked = new WeakSet<Game>();
+
+export function commitCall(game: Pick<Game, "id" | "packets" | "chain" | "local">, packet: bigint, checked: boolean): Call {
+  if (game.local.over) throw new Error("the game is over, so nothing more is committed to it");
+  const entrypoint = !checked || game.packets.length % SETTLED_CHECK_EVERY === 0 ? "commit_actions" : "commit_actions_unchecked";
+  return { contractAddress: GAME_CORE, entrypoint, calldata: [game.id, hex(game.packets.length ? game.chain!.rolling : 0n), "0x1", hex(packet)] };
+}
+
 export async function actLive(moves: Move[], starts?: Starts): Promise<Round> {
-  const moved: Moved[] = moves.map(() => ({ error: new Error("not sent") }));
-  const first = (game: Game) => (game.packets.length ? game.chain!.rolling : 0n);
+  const moved: Moved[] = moves.map(() => ({ error: new Error("not sent"), own: false }));
   let ready = moves.flatMap(({ game, actions }, at) => {
     try {
       const packet = encodePacket(actions);
+      const call = commitCall(game, packet, settledChecked.has(game));
       step(game.local, game.id, packet, randomHash());
-      return [{ at, game, packet, call: { contractAddress: GAME_CORE, entrypoint: "commit_actions", calldata: [game.id, hex(first(game)), "0x1", hex(packet)] } }];
+      return [{ at, game, packet, call }];
     } catch (error) {
-      moved[at] = { error };
+      moved[at] = { error, own: true };
       return [];
     }
   });
   let entries = starts ? entryCalls(starts.dungeon, starts.games) : [];
   const calls = () => [...ready.map((r) => r.call), ...entries];
-  const refuse = (error: unknown): Round => (ready.forEach((r) => (moved[r.at] = { error })), { moved, started: entries.length ? { error } : [], strk: 0 });
+  const refuse = (error: unknown): Round => (ready.forEach((r) => (moved[r.at] = { error, own: false })), { moved, started: entries.length ? { error } : [], strk: 0 });
   if (!calls().length) return { moved, started: [], strk: 0 };
   let receipt: Awaited<ReturnType<typeof send>>;
   let refused: unknown;
@@ -363,11 +379,11 @@ export async function actLive(moves: Move[], starts?: Starts): Promise<Round> {
   } catch (error) {
     const groups = [...ready.map((r) => [r.call]), ...(entries.length ? [entries] : [])];
     const alone = groups.length > 1 ? await simulate(keys().address, groups).catch(() => undefined) : undefined;
-    const bad = groups.map((_, k) => alone?.[k].revert ?? null);
-    if (!alone || bad.every((b) => b === null) || bad.every((b) => b !== null)) return refuse(error);
-    ready.forEach((r, k) => bad[k] !== null && (moved[r.at] = { error: new Error(bad[k]!) }));
-    if (entries.length && bad.at(-1) !== null) [refused, entries] = [new Error(bad.at(-1)!), []];
-    ready = ready.filter((_, k) => bad[k] === null);
+    const bad = blame(error, groups.length, alone);
+    ready.forEach((r, k) => bad[k] && (moved[r.at] = bad[k]));
+    if (entries.length && bad.at(-1)) [refused, entries] = [bad.at(-1)!.error, []];
+    ready = ready.filter((_, k) => !bad[k]);
+    if (!calls().length) return { moved, started: refused ? { error: refused } : [], strk: 0 };
     try {
       receipt = await send(calls());
     } catch (again) {
@@ -378,7 +394,8 @@ export async function actLive(moves: Move[], starts?: Starts): Promise<Round> {
   keep([...new Set([...liveIds(), ...started])]);
   const block = BigInt(receipt.block_number);
   const strk = Number(BigInt(receipt.actual_fee.amount)) / 1e18 / (ready.length + START_MOVES * started.length || 1);
-  for (const { at, game, packet } of ready) {
+  for (const { at, game, packet, call } of ready) {
+    if (call.entrypoint === "commit_actions") settledChecked.add(game);
     const chain = game.chain!;
     chain.rolling = BigInt(hash.computePoseidonHashOnElements([game.packets.length ? chain.rolling : BigInt(hash.computePoseidonHashOnElements([BigInt(game.id)])), packet, block]));
     game.packets.push(packet);
@@ -386,7 +403,6 @@ export async function actLive(moves: Move[], starts?: Starts): Promise<Round> {
     chain.hashes.push(receipt.block_hash);
     game.local = step(game.local, game.id, packet, receipt.block_hash);
     const snapshot = toSnapshot(game.local);
-    if (snapshot.over) keep(liveIds().filter((id) => id !== game.id));
     moved[at] = { snapshot, strk };
   }
   return { moved, started: refused ? { error: refused } : started, strk: START_MOVES * strk };
