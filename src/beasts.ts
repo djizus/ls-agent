@@ -68,7 +68,7 @@ async function api<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function batched<A, B>(items: A[], run: (item: A) => Promise<B>): Promise<B[]> {
+export async function batched<A, B>(items: A[], run: (item: A) => Promise<B>): Promise<B[]> {
   const out: B[] = [];
   for (let i = 0; i < items.length; i += BATCH) out.push(...(await Promise.all(items.slice(i, i + BATCH).map(run))));
   return out;
@@ -141,13 +141,14 @@ export async function strkPerEth(): Promise<number> {
   return Number(BigInt(((await res.json()) as { total_calculated: string }).total_calculated)) / Number(PROBE);
 }
 
-export async function quoteSale(pool: string, count: number): Promise<number> {
-  return Number(readQuote(await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: ["0x0", "0x0", hex(BigInt(count)), "0x0"] })).price) / 1e18;
+export async function quoteSale(pool: string): Promise<ReturnType<typeof readQuote> & { delta: bigint }> {
+  const out = await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: ["0x0", "0x0", "0x1", "0x0"] });
+  return { ...readQuote(out), delta: BigInt(out[2]) };
 }
 
 export async function sellPrices(): Promise<Prices> {
   const rate = await strkPerEth();
-  const quote = async (pool: string) => (await quoteSale(pool, 1)) * rate;
+  const quote = async (pool: string) => (Number((await quoteSale(pool)).price) / 1e18) * rate;
   const out: Prices = {};
   for (const [key, d] of Object.entries(DUNGEONS)) if (d.sell) out[key] = { normal: await batched(d.sell.normal, quote), mega: await batched(d.sell.mega, quote) };
   return out;

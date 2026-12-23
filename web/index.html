@@ -374,7 +374,7 @@ function render() {
   const cell = (x, collection) => `<div class="card ${x.state}" title="${esc(`${x.name}: tier ${x.tier} ${x.type}, level ${x.level}${STATE[x.state]}${x.strk === null ? "" : `, sells for ${round(x.strk, 1)} STRK`}`)}"><img src="${face(x.kind, collection)}" alt="${esc(x.name)}"><i>T${x.tier}</i><b>${x.level}</b></div>`;
   const tiers = (x) => x.tiers.map((n, i) => (n ? `<span><span class="gold">T${i + 1}</span> <span class="n">${round(n)}</span></span>` : "")).join("");
   const group = (x) => `<div class="head"><span><span class="dim">${x.name}</span><span class="n">${round(x.held)}</span>${x.claims ? `<span class="gold">${x.claims} to claim</span>` : ""}</span>${x.usd === null ? "" : `<span class="n" title="What the pools pay for them now, one at a time, at the STRK price Ekubo quotes">$${round(x.usd, 2)}</span>`}</div>${x.held ? `<div class="row tally">${tiers(x)}${x.mega ? `<span><span class="n">${x.mega}</span> Mega</span>` : ""}${x.staked ? `<span><span class="n">${x.staked}</span> staked</span>` : ""}</div>` : ""}${x.beasts.length ? `<div class="cells">${x.beasts.slice(zooAt(x) * STRIP, zooAt(x) * STRIP + STRIP).map((y) => cell(y, x.key)).join("")}</div>${bar(`zoo:${x.key}`, zooAt(x), Math.ceil(x.beasts.length / STRIP))}` : ""}`;
-  put($("beasts"), `<div class="head"><h2>Beasts</h2><span class="n big">${b?.groups ? round(b.groups.reduce((n, x) => n + x.held, 0)) : ""}</span></div>${run.key ? evolveHtml() : ""}${b?.failed ? `<span class="bad">No answer</span>` : ""}${b?.groups ? `<div id="zoo">${b.groups.map(group).join("")}</div>` : ""}`);
+  put($("beasts"), `<div class="head"><h2>Beasts</h2><span class="n big">${b?.groups ? round(b.groups.reduce((n, x) => n + x.held, 0)) : ""}</span></div>${run.key ? tradeHtml() : ""}${b?.failed ? `<span class="bad">No answer</span>` : ""}${b?.groups ? `<div id="zoo">${b.groups.map(group).join("")}</div>` : ""}`);
 
   const first = (text) => text.replace(/ (T\d|G\d).*$/, "");
   const age = (Date.now() - (data.bags?.at ?? NaN)) / 60_000;
@@ -386,24 +386,25 @@ function render() {
   pagers();
 }
 
-const evolve = { said: "", bad: false, plan: null, busy: false };
-const evolveHtml = () => `${evolve.said ? `<div class="${evolve.bad ? "bad" : "dim"}">${esc(evolve.said)}</div>` : ""}<div class="acts">${evolve.plan ? `<button type="button" class="go" data-evolve="sign">Sign</button><button type="button" data-evolve="back">Back</button>` : `<button type="button" data-evolve="plan" ${evolve.busy ? "disabled" : ""} title="Stakes one Loot Dungeon beast of each species without a Mega, keeping one regular, and transforms the stakes that are ready">Evolve</button>`}</div>`;
+const trade = { said: "", bad: false, plan: null, busy: false };
+const tradeHtml = () => `${trade.said ? `<div class="${trade.bad ? "bad" : "dim"}">${esc(trade.said)}</div>` : ""}<div class="acts">${trade.plan ? `<button type="button" class="go" data-trade="sign">Sign</button><button type="button" data-trade="back">Back</button>` : `<button type="button" data-trade="plan" ${trade.busy ? "disabled" : ""} title="Plans what pays most for the Loot Dungeon beasts now: transform, stake, sell or hold, keeping the strongest regular and one Mega of each species">Trade</button>`}</div>`;
 
-function evolved(said, plan = null, bad = false) {
-  Object.assign(evolve, { said, plan, bad, busy: false });
+function traded(said, plan = null, bad = false) {
+  Object.assign(trade, { said, plan, bad, busy: false });
   render();
 }
 
-async function planEvolve() {
-  Object.assign(evolve, { said: "Reading the beasts and their places", bad: false, busy: true });
+async function planTrade() {
+  Object.assign(trade, { said: "Reading the beasts, their places and the sale pools", bad: false, busy: true });
   render();
-  const res = await fetch("/api/mega", { method: "POST", headers: auth(), body: "{}" }).catch(() => null);
-  if (!res?.ok) return evolved(res ? (await res.text()).trim() || `Refused (${res.status})` : "No answer from the service", null, true);
+  const res = await fetch("/api/trade", { method: "POST", headers: auth(), body: "{}" }).catch(() => null);
+  if (!res?.ok) return traded(res ? (await res.text()).trim() || `Refused (${res.status})` : "No answer from the service", null, true);
   const p = await res.json();
-  if (!p.calls.length) return evolved("Nothing to stake or transform");
-  if (p.revert) return evolved(`It would fail: ${p.revert}`, null, true);
+  if (!p.calls.length) return traded(p.hold.length ? `Nothing to do now: ${p.hold.length} held until their price recovers` : "Nothing to do now");
+  if (p.revert) return traded(`It would fail: ${p.revert}`, null, true);
   const lost = p.stake.reduce((n, s) => n + 1 - s.survives, 0);
-  evolved([p.transform.length ? `Transform ${p.transform.length}.` : "", p.stake.length ? `Stake ${p.stake.length} for ${Math.floor(Math.min(...p.stake.map((s) => s.waitDays)))} to ${Math.ceil(Math.max(...p.stake.map((s) => s.waitDays)))} days: about ${round(lost)} will be taken by other players.` : "", `Gas ${amount(p.fee, "STRK")}.`].filter(Boolean).join(" "), p);
+  const sold = p.sell.reduce((n, s) => n + s.beasts.length, 0);
+  traded([p.transform.length ? `Transform ${p.transform.length}.` : "", sold ? `Sell ${sold} for about ${amount(p.sell.reduce((n, s) => n + s.strk, 0), "STRK")}, paid in ETH.` : "", p.stake.length ? `Stake ${p.stake.length} for ${Math.floor(Math.min(...p.stake.map((s) => s.waitDays)))} to ${Math.ceil(Math.max(...p.stake.map((s) => s.waitDays)))} days: about ${round(lost)} will be taken by other players.` : "", p.hold.length ? `Hold ${p.hold.length}.` : "", `Gas ${amount(p.fee, "STRK")}.`].filter(Boolean).join(" "), p);
 }
 
 async function walletOf(address) {
@@ -415,21 +416,21 @@ async function walletOf(address) {
   throw new Error(`No wallet of this browser is on ${address.slice(0, 8)}`);
 }
 
-async function signEvolve() {
-  const { address, calls } = evolve.plan;
-  Object.assign(evolve, { said: "Confirm in your wallet", plan: null, busy: true });
+async function signTrade() {
+  const { address, calls } = trade.plan;
+  Object.assign(trade, { said: "Confirm in your wallet", plan: null, busy: true });
   render();
   try {
     const w = await walletOf(address);
     const { transaction_hash } = await w.request({ type: "wallet_addInvokeTransaction", params: { calls: calls.map((c) => ({ contract_address: c.contractAddress, entry_point: c.entrypoint, calldata: c.calldata })) } });
-    evolved(`Sent in ${transaction_hash.slice(0, 10)}`);
+    traded(`Sent in ${transaction_hash.slice(0, 10)}`);
   } catch (err) {
-    evolved(err?.message ?? "The wallet refused", null, true);
+    traded(err?.message ?? "The wallet refused", null, true);
   }
 }
 
-const EVOLVE = { plan: planEvolve, sign: signEvolve, back: () => evolved("") };
-$("beasts").addEventListener("click", (e) => EVOLVE[e.target.closest("[data-evolve]")?.dataset.evolve]?.());
+const TRADE = { plan: planTrade, sign: signTrade, back: () => traded("") };
+$("beasts").addEventListener("click", (e) => TRADE[e.target.closest("[data-trade]")?.dataset.trade]?.());
 
 const page = { sacks: 0, picks: 0 };
 const zoo = {};

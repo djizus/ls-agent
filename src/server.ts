@@ -10,7 +10,7 @@ import { RUN, play, slain } from "./runner.ts";
 import { CYCLE, cycleStatus, going, startCycle, stopCycle } from "./cycle.ts";
 import { enrich, namedKills, seated, snapshot } from "./play.ts";
 import { balanceOf, deploy, isDeployed, keys, strkBalance } from "./wallet.ts";
-import { megaPlan } from "./mega.ts";
+import { tradePlan } from "./trade.ts";
 import { affixes, claimableKill, inventory, pendingClaims, sellPrices, worth } from "./beasts.ts";
 import { emit, liveRows, subscribe } from "./events.ts";
 import { SHIPPED, choose, chosen, version } from "./rules.ts";
@@ -151,7 +151,7 @@ const TOOLS: Record<string, (body: Record<string, string>) => Promise<unknown>> 
   "/api/quote": ({ game }) => quote(game),
   "/api/send-beasts": ({ to }) => sendBeasts(to),
   "/api/bag": ({ bag, address }) => bagReport(Number(bag), address ?? keys().address),
-  "/api/mega": ({ address }) => megaPlan(address ?? BEASTS_TO ?? keys().address),
+  "/api/trade": ({ address }) => tradePlan(address ?? BEASTS_TO ?? keys().address),
   async "/api/holdings"({ address = keys().address }) {
     const [beasts, claims] = await Promise.all([inventory(address), pendingClaims(address)]);
     return { address, inventory: beasts, pendingClaims: claims };

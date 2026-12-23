@@ -1,8 +1,8 @@
 #!/usr/bin/env -S node --disable-warning=ExperimentalWarning
 import { spawnSync } from "node:child_process";
 import { DUNGEONS, HOST, PORT, TOKEN } from "./config.ts";
-import type { megaPlan } from "./mega.ts";
 import { changes, chosen } from "./rules.ts";
+import type { tradePlan } from "./trade.ts";
 
 const SERVICE = `http://${HOST}:${PORT}`;
 const headers: Record<string, string> = TOKEN ? { authorization: `Bearer ${TOKEN}` } : {};
@@ -100,17 +100,19 @@ async function bench(args: string[]): Promise<void> {
   if (run.status) throw new Error(`the bench stopped with ${run.status}`);
 }
 
-type MegaPlan = Awaited<ReturnType<typeof megaPlan>>;
+type TradePlan = Awaited<ReturnType<typeof tradePlan>>;
 
-function showMega(text: string): void {
-  const p = JSON.parse(text) as MegaPlan;
-  const label = (b: MegaPlan["keep"][number]) => `T${b.tier} ${b.name}, level ${b.level}`;
-  console.log(`${p.address}: ${p.transform.length} to transform, ${p.stake.length} to stake, ${p.keep.length} kept regular`);
+function showTrade(text: string): void {
+  const p = JSON.parse(text) as TradePlan;
+  const label = (b: TradePlan["keep"][number]) => `T${b.tier} ${b.name}, level ${b.level}`;
+  console.log(`${p.address}: ${p.keep.length} kept`);
   for (const b of p.transform) console.log(`transform ${label(b)}`);
   for (const s of p.stake) console.log(`stake ${label(s.beast)}: ${s.waitDays.toFixed(0)} days, ${(100 * s.survives).toFixed(0)}% not taken before`);
-  for (const s of p.spares) console.log(`spares T${s.tier}: ${s.count}, ${s.sellNow.toFixed(1)} STRK sold together now, ${s.asMegas.toFixed(1)} STRK as Megas at today's price, less those taken`);
+  for (const s of p.sell) console.log(`sell ${s.beasts.length} T${s.tier}${s.mega ? " Mega" : ""}: ${s.strk.toFixed(1)} STRK, paid in ETH`);
+  if (p.hold.length) console.log(`hold ${p.hold.length}: their price is too far under what they sold for lately`);
   if (p.revert) console.log(`simulated: would revert, ${p.revert}`);
-  else if (p.transform.length + p.stake.length) console.log(`simulated: passes, ${p.fee.toFixed(2)} STRK of gas; sign it with Evolve on the page`);
+  else if (p.calls.length) console.log(`simulated: passes, ${p.fee.toFixed(2)} STRK of gas; sign it with Trade on the page`);
+  else console.log("nothing to do");
 }
 
 const commands: Record<string, Command> = {
@@ -163,10 +165,10 @@ const commands: Record<string, Command> = {
   deploy: { args: "", help: "deploys the wallet's account, after STRK was sent to its address", run: () => call("/api/deploy", {}).then(show) },
   bag: { args: "<bag> [address]", help: "a bag's price, whether the pool holds it, and a simulated purchase from the wallet or the address", run: ([bag, address]) => call("/api/bag", { bag, address }).then(show) },
   beasts: { args: "[address]", help: "the beasts the wallet or the address holds, staked and to claim", run: ([address]) => call("/api/holdings", { address }).then(show) },
-  mega: {
+  trade: {
     args: "[address]",
-    help: "which Loot Dungeon beasts to stake so the account LS_BEASTS_TO names, the wallet or the address gets one Mega of each species and keeps one regular, which stakes are ready, and what the spares sell for; the page's Evolve button signs it",
-    run: ([address]) => call("/api/mega", { address }).then(showMega),
+    help: "which Loot Dungeon beasts to transform, stake, sell or hold now, for the account LS_BEASTS_TO names, the wallet or the address, and what the sales pay; the page's Trade button signs it",
+    run: ([address]) => call("/api/trade", { address }).then(showTrade),
   },
   collect: { args: "<game id>", help: "settles a game and claims its beasts, which runs do by themselves a minute after a game ends", run: ([game]) => call("/api/collect", { game }).then(show) },
   quote: { args: "<game id>", help: "what settling a game would cost, simulated", run: ([game]) => call("/api/quote", { game }).then(show) },

@@ -61,6 +61,7 @@ The features a user reaches are in `README.md`; these are for changing the code.
 | Fail when the policy gets worse than `scripts/baseline.json` | `npm run bench -- --gate` (`--save` rewrites it, with the number of games) |
 | Search one policy field at a time | `node scripts/search.ts --grid '{"fightRisk":[0.15,0.25,0.35]}' --level 35` |
 | Explain how a game died, move by move | `node scripts/autopsy.ts var/ls.sqlite <row id>...` |
+| Measure again what Trade assumes, from every sale and stake on chain, and replay its two rules on past days | `node scripts/trade.ts`: the gas of a sale, a stake and a transformation, how often stakes are taken by tier, how fast Mega prices fall, what selling down to each floor would have made, and staking against selling (about 10 seconds) |
 | Import human games for study | `node scripts/import.ts <dir>...` |
 | Game data for a script | `GET /api/state`, `/api/games`, `/api/games/<row id>`, `/api/items`, `/api/status`, `/events` |
 
@@ -71,6 +72,7 @@ The features a user reaches are in `README.md`; these are for changing the code.
 | Game rules | The contract. `src/engine/` is the local port, checked by the tests. |
 | Rule policy | `src/policy.ts`; its shipped rules in `src/rules.json`, the ones set on a machine in `var/rules.json`, and the strategy id is the hash of the policy and the rules in play (`src/rules.ts`) |
 | The cycle's numbers | `CYCLE` in `src/cycle.ts` |
+| What Trade assumes | `TRADE` in `src/trade.ts`. `scripts/trade.ts` measures its take rates, Mega price fall, sale floor and gas; a contract test checks its wait; the share of a pool's sales it counts on and the least a sale accepts are choices. |
 | Contracts, dungeons, the Greed Run contract and its settings, spend floor, benchmark starts | `src/config.ts` |
 | Action shapes and packet encoding | `src/codec.ts` |
 | Collectable kills and the beast inventory | `src/beasts.ts` |
