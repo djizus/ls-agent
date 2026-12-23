@@ -93,34 +93,35 @@ When a game ends, its seat takes the next game, and a minute later the bot settl
 | `deploy` | `ls-agent deploy` | Deploys the wallet's account |
 | `bag` | `ls-agent bag 7273` | A bag's price, whether the pool holds it, and a simulated purchase |
 | `beasts` | `ls-agent beasts` | The beasts the wallet, or a given address, holds, staked and to claim |
+| `mega` | `ls-agent mega [address]` | Which Loot Dungeon beasts to stake to get one Mega of each species while keeping one regular, which stakes are ready to transform, and what the spares sell for now or as Megas |
 | `collect` | `ls-agent collect <game id>` | Settles a game and claims its beasts, which runs do by themselves |
 | `quote` | `ls-agent quote <game id>` | What settling a game would cost, simulated |
 | `send-beasts` | `ls-agent send-beasts <address>` | Sends every beast the wallet holds to the address |
 
 ## Results
 
-As of 2026-12-11. `npm run stats` writes this section.
+As of 2026-12-23. `npm run stats` writes this section.
 
 How the rules play on the local copy of the game, where games cost nothing:
 
 | Dungeon | Games | Average level | Reach level 30 | Named beasts a game |
 |---|---|---|---|---|
-| Beast Mode | 10,000 | 16.2 | 8.8% | 2 |
-| Loot Bag | 10,000 | 18.1 | 10.5% | 2.9 |
+| Beast Mode | 10,000 | 16.4 | 9.3% | 2 |
+| Loot Bag | 10,000 | 18 | 10.9% | 2.9 |
 
 How the real games went:
 
 | Dungeon | Games | Average level | Best level | Named beasts a game | Beasts claimed | Record game |
 |---|---|---|---|---|---|---|
-| Beast Mode | 1,000 | 15.9 | 43 | 1.8 | 53 | level 43, 11 named beasts |
-| Loot Bag | 20 | 23.2 | 42 | 5.2 | 102 | level 42, 23 named beasts |
+| Beast Mode | 1,016 | 15.8 | 43 | 1.8 | 55 | level 43, 11 named beasts |
+| Loot Bag | 36 | 24.1 | 42 | 5.3 | 170 | level 42, 23 named beasts |
 
 What the real games cost for their moves and loot bags, in dollars at today's prices:
 
 | Dungeon | Spent | Per game | Per named beast killed |
 |---|---|---|---|
-| Beast Mode | 1,200 STRK ($48.9) | 1.2 STRK ($0.05) | $0.03 |
-| Loot Bag | 60 STRK + 1,203 SURVIVOR ($47) | 3 STRK + 60.1 SURVIVOR ($2.35) | $0.45 |
+| Beast Mode | 1,212 STRK ($65.8) | 1.2 STRK ($0.06) | $0.04 |
+| Loot Bag | 86 STRK + 1,282 SURVIVOR ($50.4) | 2.4 STRK + 35.6 SURVIVOR ($1.4) | $0.27 |
 
 ## Feature map
 
@@ -134,6 +135,7 @@ What the real games cost for their moves and loot bags, in dollars at today's pr
 | Engine no longer matches the contract | One red line above the middle panel when the last daily check failed or is older than 2 days, and nothing otherwise. `GET /api/check`. |
 | Wallet and the cycle's last step | "Wallet" on the right: STRK (red under the floor), tickets, SURVIVOR, and the cycle's step now or how the last one ended. `ls-agent wallet`, `ls-agent status`. |
 | Beasts held and to claim | "Beasts" on the right, one group per dungeon: count, tiers, Megas, staked, and what the Loot Dungeon pools pay for them. Five portraits at a time, newest first, with ‹ › to page through every one; hover one for its name and price. `ls-agent beasts`. |
+| Evolve beasts to Mega | "Evolve" under "Beasts", once the page has the `LS_TOKEN` key: it plans for the account whose beasts the page lists, says how many it stakes and how many other players will likely take, and "Sign" hands the transaction to that account's wallet in the browser. The strongest regular of a species never leaves; the second is staked when the species has no Mega and no stake. `ls-agent mega` prints the plan and sends nothing. |
 | Loot bag ranking | "Loot bags" on the right: the best 25 bags the pool holds, by mean level or named kills, with copies left, as many as fit on a page and ‹ › for the next. `ls-agent rank`, or Refresh in the page's Play panel, ranks the bags new in the pool. |
 | Play real games, practice games, a cycle, stop | `ls-agent play`, `ls-agent play --practice`, `ls-agent cycle`, `ls-agent stop`, with `LS_TOKEN` |
 | Start or stop a run from the page | Open `/#play` once: Play in the Wallet head asks for the `LS_TOKEN` key, checks it with `GET /api/auth` and keeps it in that browser, which then shows "Play" on every visit until "Forget key". The Holdings and Play switch in the Wallet head shows either Beasts and Loot bags or the panel. The panel takes a number of Beast games and Loot bags from those for sale, ranked by named kills and paged like the ranking, checked bags kept across pages and named in the confirmation, at the pool's price, each with its SURVIVOR cap (the cycle's by default), and says what they cost at today's prices against the wallet. Play and Cycle ask for an in-page confirmation stating the amount and send the same `POST /api/play` and `POST /api/cycle` as `ls-agent`; while a run or a cycle goes, as `GET /api/status` says, they are disabled and Stop shows, and the panel says what goes on in their place: the run is starting its games, playing them, or claiming the beasts of the games that ended, or the cycle is between its steps. The service's refusal shows as it is. Viewers without the key see no change. |

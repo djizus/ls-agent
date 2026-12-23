@@ -9,5 +9,7 @@
   "swapGain": 0.05,
   "weaponReserve": 3,
   "healthFloor": 0.98,
-  "healFrom": 5
+  "healFrom": 5,
+  "exploreDamage": 5,
+  "exploreGold": 1
 }

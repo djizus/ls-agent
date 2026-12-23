@@ -7,14 +7,14 @@ import { provider } from "./wallet.ts";
 
 const TYPES = ["Magic", "Blade", "Bludgeon"];
 const KINDS: Record<string, string[]> = { beast: NAMES, lootBag: LOOT_NAMES };
-const PROBE = 10n ** 15n;
+const PROBE = 10n ** 18n;
 const BATCH = 8;
 const PAGE = 100;
 const hex = (n: bigint) => "0x" + n.toString(16);
 const u256 = (n: bigint) => [hex(n & ((1n << 128n) - 1n)), hex(n >> 128n)];
 
 type Species = { collection: string; species: number; kind: string | null; name: string; prefix: number; suffix: number; tier: number; type: string };
-type Beast = Species & { tokenId: string; level: number; health: number; minted: number; state: "held" | "staked" | "mega"; transformsAt: number | null; queued: boolean };
+export type Beast = Species & { tokenId: string; level: number; health: number; minted: number; state: "held" | "staked" | "mega"; transformsAt: number | null; queued: boolean };
 type Claim = Species & { adventurerId: string; encounterXp: number; level: number; health: number; settled: boolean; takenFrom: string | null };
 type Kill = { adventurerId: string; encounterXp: number; actionIndex: number; beastId: number; prefix: number; suffix: number; level: number; health: number; gameOver: boolean; settled: boolean; claimed: boolean };
 type Listed = { tokenId: string; beastId: number; prefix: number; suffix: number; level: number; health: number; mega: boolean; mintedAtBlock: number };
@@ -135,11 +135,19 @@ export async function inventory(owner: string): Promise<Record<string, Beast[]>>
 
 type Prices = Record<string, { normal: number[]; mega: number[] }>;
 
-export async function sellPrices(): Promise<Prices> {
+export async function strkPerEth(): Promise<number> {
   const res = await request(`${EKUBO_QUOTER}/${PROBE}/${ETH}/${STRK}`);
   if (!res.ok) throw new Error(`ETH quote ${res.status}`);
-  const rate = Number(BigInt(((await res.json()) as { total_calculated: string }).total_calculated)) / Number(PROBE);
-  const quote = async (pool: string) => (Number(readQuote(await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: ["0x0", "0x0", "0x1", "0x0"] })).price) / 1e18) * rate;
+  return Number(BigInt(((await res.json()) as { total_calculated: string }).total_calculated)) / Number(PROBE);
+}
+
+export async function quoteSale(pool: string, count: number): Promise<number> {
+  return Number(readQuote(await provider.callContract({ contractAddress: pool, entrypoint: "get_sell_nft_quote", calldata: ["0x0", "0x0", hex(BigInt(count)), "0x0"] })).price) / 1e18;
+}
+
+export async function sellPrices(): Promise<Prices> {
+  const rate = await strkPerEth();
+  const quote = async (pool: string) => (await quoteSale(pool, 1)) * rate;
   const out: Prices = {};
   for (const [key, d] of Object.entries(DUNGEONS)) if (d.sell) out[key] = { normal: await batched(d.sell.normal, quote), mega: await batched(d.sell.mega, quote) };
   return out;

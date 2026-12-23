@@ -1,6 +1,7 @@
 #!/usr/bin/env -S node --disable-warning=ExperimentalWarning
 import { spawnSync } from "node:child_process";
 import { DUNGEONS, HOST, PORT, TOKEN } from "./config.ts";
+import type { megaPlan } from "./mega.ts";
 import { changes, chosen } from "./rules.ts";
 
 const SERVICE = `http://${HOST}:${PORT}`;
@@ -99,6 +100,19 @@ async function bench(args: string[]): Promise<void> {
   if (run.status) throw new Error(`the bench stopped with ${run.status}`);
 }
 
+type MegaPlan = Awaited<ReturnType<typeof megaPlan>>;
+
+function showMega(text: string): void {
+  const p = JSON.parse(text) as MegaPlan;
+  const label = (b: MegaPlan["keep"][number]) => `T${b.tier} ${b.name}, level ${b.level}`;
+  console.log(`${p.address}: ${p.transform.length} to transform, ${p.stake.length} to stake, ${p.keep.length} kept regular`);
+  for (const b of p.transform) console.log(`transform ${label(b)}`);
+  for (const s of p.stake) console.log(`stake ${label(s.beast)}: ${s.waitDays.toFixed(0)} days, ${(100 * s.survives).toFixed(0)}% not taken before`);
+  for (const s of p.spares) console.log(`spares T${s.tier}: ${s.count}, ${s.sellNow.toFixed(1)} STRK sold together now, ${s.asMegas.toFixed(1)} STRK as Megas at today's price, less those taken`);
+  if (p.revert) console.log(`simulated: would revert, ${p.revert}`);
+  else if (p.transform.length + p.stake.length) console.log(`simulated: passes, ${p.fee.toFixed(2)} STRK of gas; sign it with Evolve on the page`);
+}
+
 const commands: Record<string, Command> = {
   start: { args: "", help: "runs the service: the page, the API and every run, on the address of LS_HOST and LS_PORT", async run() {
     const { serve } = await import("./server.ts");
@@ -149,6 +163,11 @@ const commands: Record<string, Command> = {
   deploy: { args: "", help: "deploys the wallet's account, after STRK was sent to its address", run: () => call("/api/deploy", {}).then(show) },
   bag: { args: "<bag> [address]", help: "a bag's price, whether the pool holds it, and a simulated purchase from the wallet or the address", run: ([bag, address]) => call("/api/bag", { bag, address }).then(show) },
   beasts: { args: "[address]", help: "the beasts the wallet or the address holds, staked and to claim", run: ([address]) => call("/api/holdings", { address }).then(show) },
+  mega: {
+    args: "[address]",
+    help: "which Loot Dungeon beasts to stake so the account LS_BEASTS_TO names, the wallet or the address gets one Mega of each species and keeps one regular, which stakes are ready, and what the spares sell for; the page's Evolve button signs it",
+    run: ([address]) => call("/api/mega", { address }).then(showMega),
+  },
   collect: { args: "<game id>", help: "settles a game and claims its beasts, which runs do by themselves a minute after a game ends", run: ([game]) => call("/api/collect", { game }).then(show) },
   quote: { args: "<game id>", help: "what settling a game would cost, simulated", run: ([game]) => call("/api/quote", { game }).then(show) },
   "send-beasts": { args: "<address>", help: "sends every beast the wallet holds to the address", run: ([to]) => call("/api/send-beasts", { to }).then(show) },

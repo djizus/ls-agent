@@ -20,3 +20,14 @@ test("a Loot Bag game recorded in live.json resumes from the chain without buyin
   assert.deepEqual(JSON.parse(readFileSync(`${dir}live.json`, "utf8")), { ids: [PLAYED] });
   assert.equal(existsSync(`${dir}wallet.json`), false);
 });
+
+test("a game already over when it resumes ends as died without a move, and leaves live.json only once it is closed", async () => {
+  writeFileSync(`${dir}live.json`, JSON.stringify({ ids: [PLAYED] }));
+  const { close, open, unsettled } = await import("./runner.ts");
+  const seat = await open(undefined, 0, "lootBag", undefined, PLAYED);
+  assert.match(seat.ending!, /^died at level \d+$/);
+  assert.deepEqual(JSON.parse(readFileSync(`${dir}live.json`, "utf8")), { ids: [PLAYED] });
+  await close(seat);
+  assert.equal(existsSync(`${dir}live.json`), false);
+  assert.deepEqual(unsettled().map((g) => g.id), [PLAYED]);
+});

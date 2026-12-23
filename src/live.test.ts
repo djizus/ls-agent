@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DUNGEONS, SURVIVOR } from "./config.ts";
-import { bagPurchase, forSale, heldGames, mintedSince, poolIds, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
+import { DUNGEONS, SETTLED_CHECK_EVERY, SURVIVOR } from "./config.ts";
+import { bagPurchase, blame, commitCall, forSale, heldGames, mintedSince, poolIds, readQuote, shortlist, units, unplayed, unranked } from "./live.ts";
 import { provider } from "./wallet.ts";
 
 const POOL = DUNGEONS.lootBag.pool!;
@@ -84,4 +84,30 @@ test("the games an account started in a block range are read from the game token
   const ids = await mintedSince(18_280_650, "0x3da0ffae9f4e5ac555da643150a6af6bd34fb1959cc11f75b3b7181d0541414", 18_281_805);
   assert.equal(ids.length, 19);
   assert.deepEqual([ids[0], ids[18]], ["0x000000000000000000000100000000020000000001c88baa0116f0f1001f2121", "0x000000000000000000000100000000020000000001c88bc50116f4a6001d3261"]);
+});
+
+test("a game's first commit in a process and every 16th commit go through commit_actions, which refuses a settled game, and the others through commit_actions_unchecked", () => {
+  const game = (moves: number) => ({ id: "0x7", packets: Array<bigint>(moves).fill(1n), chain: { blocks: [], hashes: [], rolling: 0xabcn }, local: { over: false } }) as unknown as Parameters<typeof commitCall>[0];
+  assert.equal(commitCall(game(0), 5n, false).entrypoint, "commit_actions");
+  assert.equal(commitCall(game(7), 5n, false).entrypoint, "commit_actions");
+  assert.equal(commitCall(game(7), 5n, true).entrypoint, "commit_actions_unchecked");
+  assert.equal(commitCall(game(SETTLED_CHECK_EVERY), 5n, true).entrypoint, "commit_actions");
+  assert.equal(commitCall(game(SETTLED_CHECK_EVERY + 1), 5n, true).entrypoint, "commit_actions_unchecked");
+  assert.deepEqual(commitCall(game(0), 5n, false).calldata, ["0x7", "0x0", "0x1", "0x5"]);
+  assert.deepEqual(commitCall(game(3), 5n, true).calldata, ["0x7", "0xabc", "0x1", "0x5"]);
+});
+
+test("nothing is committed to a game the engine says is over", () => {
+  const over = { id: "0x7", packets: [1n], chain: { blocks: [], hashes: [], rolling: 1n }, local: { over: true } } as unknown as Parameters<typeof commitCall>[0];
+  assert.throws(() => commitCall(over, 5n, true), /the game is over/);
+});
+
+test("a refusal is a game's own only when that game was sent or simulated alone", () => {
+  const error = new Error("already settled");
+  const ok = { revert: null };
+  assert.deepEqual(blame(error, 1), [{ error, own: true }]);
+  assert.deepEqual(blame(error, 2), [{ error, own: false }, { error, own: false }]);
+  assert.deepEqual(blame(error, 2, [ok, ok]), [{ error, own: false }, { error, own: false }]);
+  assert.deepEqual(blame(error, 2, [ok, { revert: "already settled" }]), [null, { error, own: true }]);
+  assert.deepEqual(blame(error, 2, [{ revert: "wrong chain" }, { revert: "already settled" }]), [{ error: new Error("wrong chain"), own: true }, { error, own: true }]);
 });
