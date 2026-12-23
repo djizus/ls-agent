@@ -79,8 +79,8 @@ export const units = (n: bigint) => `${n / ONE}.${(n % ONE).toString().padStart(
 
 const pooled = (ids: string[]) => Array.from({ length: Number(ids[0]) }, (_, i) => pair(ids, 1 + 2 * i));
 
-export function heldGames(ids: string[], bag: number): string[] {
-  return pooled(ids).filter((id) => bagOf(id) === bag).map(gameId);
+export function heldGames(ids: string[], bag: number, bought: string[] = []): string[] {
+  return pooled(ids).filter((id) => bagOf(id) === bag).map(gameId).filter((id) => !bought.includes(id));
 }
 
 export function unranked(ids: string[], ranked: number[]): { bag: number; game: string }[] {
@@ -145,7 +145,7 @@ export function bagPurchase(pool: string, held: string[], quote: BagQuote, entry
 }
 
 export async function bagMarket(pool: string, bag: number, ids?: string[]): Promise<{ held: string[]; quote: BagQuote }> {
-  const held = heldGames(ids ?? (await poolIds(pool)), bag);
+  const held = heldGames(ids ?? (await poolIds(pool)), bag, liveIds());
   const quote = readQuote(await provider.callContract({ contractAddress: pool, entrypoint: "get_buy_nft_quote", calldata: [...u256(BigInt(held[0] ?? 0)), "0x1", "0x0"] }));
   return { held, quote };
 }

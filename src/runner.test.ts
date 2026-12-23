@@ -31,7 +31,7 @@ test("a batch settles every real game that ended unsettled and is not waiting to
 });
 
 test("a live run seats one game for each entry: each Loot Dungeon bag with its cap, each Beast Mode game, and an unfinished game in the seat that asks for its dungeon and bag", async () => {
-  const { seating } = await import("./runner.ts");
+  const { seating, shortOf } = await import("./runner.ts");
   const unfinished = "0x0100000000001e7e00000400000000060000000001c878b901144c4a000161c1";
   const run = { seats: [{ dungeon: "lootBag", bag: 7273, maxSurvivor: 100 }, { dungeon: "beast" }, { dungeon: "lootBag", bag: 7806, maxSurvivor: 90 }, { dungeon: "lootBag", bag: 3378, maxSurvivor: 100 }, { dungeon: "beast" }] };
   assert.deepEqual(seating(run, [unfinished]), [
@@ -41,7 +41,10 @@ test("a live run seats one game for each entry: each Loot Dungeon bag with its c
     { dungeon: "beast", entry: undefined },
     { dungeon: "beast", entry: undefined },
   ]);
-  assert.equal(seating({ seats: [{ dungeon: "lootBag", bag: 7273 }, { dungeon: "lootBag", bag: 7273 }] }, []), "bag 7273 is asked twice: one seat a bag");
+  const twice = { dungeon: "lootBag", bag: 7273, maxSurvivor: 100 };
+  const bought = { dungeon: "lootBag", entry: { bag: 7273, maxSurvivor: 100 } };
+  assert.deepEqual(seating({ seats: [twice, twice] }, []), [bought, bought]);
+  assert.deepEqual([shortOf(7273, 2, 2), shortOf(7273, 0, 1), shortOf(7273, 2, 3)], [null, "the pool holds no game of bag 7273", "the pool holds 2 of bag 7273 and 3 are asked"]);
   assert.equal(seating({ seats: [{ dungeon: "lootBag" }] }, []), "a Loot Bag seat needs its bag");
   assert.equal(seating({ seats: [{ dungeon: "beast", bag: 7273 }] }, []), "a Beast Mode seat takes no bag");
 });

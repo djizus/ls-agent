@@ -161,7 +161,6 @@ export function seating(run: Run, unfinished: string[]): Queued[] | string {
       continue;
     }
     if (!d.pool !== (bag === undefined)) return d.pool ? `a ${d.name} seat needs its bag` : `a ${d.name} seat takes no bag`;
-    if (bag !== undefined && run.seats.filter((s) => s.bag === bag).length > 1) return `bag ${bag} is asked twice: one seat a bag`;
     const at = left.findIndex((id) => dungeonOf(id) === dungeon && (bag === undefined || bagOf(id) === bag));
     queue.push(at >= 0 ? { dungeon, resumed: left.splice(at, 1)[0] } : { dungeon, entry: bag === undefined ? undefined : { bag, maxSurvivor: maxSurvivor ?? 0 } });
   }
@@ -169,18 +168,23 @@ export function seating(run: Run, unfinished: string[]): Queued[] | string {
   return queue.sort((a, b) => order(a) - order(b));
 }
 
+export const shortOf = (bag: number, held: number, asked: number): string | null => (!held ? `the pool holds no game of bag ${bag}` : asked > held ? `the pool holds ${held} of bag ${bag} and ${asked} are asked` : null);
+
 async function bagsRefusal(queue: Queued[]): Promise<string | null> {
   const buys = queue.flatMap((q) => (q.entry ? [{ pool: DUNGEONS[q.dungeon].pool!, entry: q.entry }] : []));
   const pools = new Map<string, string[]>();
   for (const { pool, entry } of buys) {
     if (!pools.has(pool)) pools.set(pool, await poolIds(pool));
-    if (!heldGames(pools.get(pool)!, entry.bag).length) return `the pool holds no game of bag ${entry.bag}`;
+    const short = shortOf(entry.bag, heldGames(pools.get(pool)!, entry.bag, liveIds()).length, buys.filter((b) => b.entry.bag === entry.bag).length);
+    if (short) return short;
   }
   if (!buys.length) return null;
   const survivor = await balanceOf(SURVIVOR);
+  const markets = new Map<number, Awaited<ReturnType<typeof bagMarket>>>();
   let total = 0n;
   for (const { pool, entry } of buys) {
-    const { held, quote } = await bagMarket(pool, entry.bag, pools.get(pool));
+    if (!markets.has(entry.bag)) markets.set(entry.bag, await bagMarket(pool, entry.bag, pools.get(pool)));
+    const { held, quote } = markets.get(entry.bag)!;
     const refused = bagRefusal(held, quote, entry, survivor);
     if (refused) return refused;
     total += quote.price;

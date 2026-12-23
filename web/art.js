@@ -1,5 +1,4 @@
 const ART = "https://lootsurvivor.io";
-const LOOT_DUNGEON_BEASTS = "https://cdn.jsdelivr.net/npm/@provable-games/collectables@0.11.0/images/beasts/static/regular";
 
 const at = (path) => `${ART}${path}`;
 
@@ -14,6 +13,6 @@ export const icon = {
   survivor_token: at("/images/survivor_token.png"),
 };
 
-export const beastArt = (name, collection) => (collection === "lootBag" ? `${LOOT_DUNGEON_BEASTS}/${name.toLowerCase()}.png` : at(`/images/beasts/${name.toLowerCase()}.png`));
+export const beastArt = (name) => at(`/images/beasts/${name.toLowerCase()}.png`);
 export const lootArt = (name) => at(`/images/loot/${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.png`);
 export const statArt = (name) => at(`/images/types/${name[0].toUpperCase()}${name.slice(1)}.svg`);

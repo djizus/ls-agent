@@ -45,6 +45,7 @@ test("the second pass takes the pool's best bags by level and by named kills tha
 test("the pool's games of one bag are found by the bag number inside the game id", () => {
   assert.deepEqual(heldGames(HELD, 7806), ["0x0100000000001e7e00000400000000060000000001c878b901144c4a000161c1", "0x0100000000001e7e00000400000000060000000001c878ba01144c5600057861"]);
   assert.deepEqual(heldGames(HELD, 7962), []);
+  assert.deepEqual(heldGames(HELD, 7806, ["0x0100000000001e7e00000400000000060000000001c878b901144c4a000161c1"]), ["0x0100000000001e7e00000400000000060000000001c878ba01144c5600057861"]);
 });
 
 test("the pool's games are read page by page, every game it holds once, past the size one read can return", async () => {

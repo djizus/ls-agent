@@ -122,7 +122,7 @@ const commands: Record<string, Command> = {
   } },
   play: {
     args: `(${dungeons})... [--max <SURVIVOR a bag>] [--practice]`,
-    help: "plays real games side by side, one seat each, and follows them until the batch is done; --practice plays benchmark starts for nothing, and lootBag then takes a count",
+    help: "plays real games side by side, one seat each, and follows them until the batch is done; a bag named twice is bought twice; --practice plays benchmark starts for nothing, and lootBag then takes a count",
     run: (args) => follow(() => call("/api/play", seats(args)), batchDone),
   },
   cycle: { args: "", help: "runs one cycle, the Beast Mode games then the best bag, and follows it to its end", run: () => follow(() => call("/api/cycle", {}), cycleDone) },

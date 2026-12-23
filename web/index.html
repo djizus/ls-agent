@@ -134,17 +134,12 @@ section[hidden] { display: none; }
 .big small { font-size: 1.3rem; color: var(--dim); }
 .row { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
 .row > span { display: inline-flex; align-items: center; gap: 0.35rem; }
-#zoo { display: flex; flex-direction: column; gap: 0.4rem; }
-#zoo .head span { display: inline-flex; gap: 0.6rem; align-items: baseline; }
-.tally { gap: 0.2rem 0.7rem; }
-.cells { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
-.cells div { position: relative; aspect-ratio: 1; padding: 0.15rem; }
-.cells img { width: 100%; height: 100%; object-fit: contain; }
-.cells b { position: absolute; right: 0.2rem; bottom: 0; font: 400 1.2rem/1 var(--num); text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000; }
-.cells i { position: absolute; left: 0.2rem; top: 0.1rem; font-style: normal; line-height: 1; color: var(--gold); text-shadow: 0 2px 0 #000, 2px 0 0 #000, -2px 0 0 #000; }
-.cells .claim { border-style: dashed; border-color: var(--dim); background: none; box-shadow: none; }
-.cells .claim img { opacity: 0.35; filter: grayscale(1); }
-.cells .mega { border-color: var(--gold); }
+.facts { display: flex; flex-direction: column; gap: 0.5rem; }
+.facts li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: 1.4rem; }
+.facts li > :first-child { color: var(--dim); }
+.facts li > :last-child { font-size: 1.6rem; text-align: right; }
+#beasts { gap: 0.8rem; }
+.plan { display: flex; flex-direction: column; gap: 0.8rem; padding: 0.8rem; }
 #bags, #run { flex: 1; }
 #sacks .arts { display: flex; gap: 0.15rem; }
 #sacks img { width: 2rem; height: 2rem; }
@@ -164,15 +159,20 @@ section[hidden] { display: none; }
 #run form { display: flex; gap: 0.5rem; align-items: center; }
 #run form label { flex: 1; min-width: 0; }
 #run .over .cap { color: var(--blood); border-color: var(--blood); }
-#picks li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.5rem; padding: 0.1rem 0.4rem; }
+#picks li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0.5rem; padding: 0.1rem 0.4rem; }
 #picks li.on { border-color: var(--gold); }
-#picks input[type="checkbox"] { width: 1.2rem; height: 1.2rem; accent-color: var(--gold); }
+#picks .cap { width: 4rem; }
+#picks .count { display: inline-flex; align-items: center; gap: 0.3rem; }
+#picks .count button { width: 1.6rem; border: 2px solid var(--edge); border-radius: 3px; }
+#picks .count button:disabled { opacity: 0.3; cursor: default; }
+#picks .count span { min-width: 3.6rem; text-align: center; }
 .acts { display: flex; gap: 0.4rem; }
 .acts button { flex: 1; padding: 0.3rem; border: 2px solid var(--edge); border-radius: 4px; color: var(--bone); }
 .acts button:hover:not(:disabled) { border-color: var(--gold); }
 .acts .go { color: #000; background: var(--gold); border-color: var(--gold); }
 .acts .stop { color: var(--blood); border-color: var(--blood); }
 .acts button:disabled { opacity: 0.4; cursor: default; }
+.each { display: inline-flex; align-items: center; gap: 0.35rem; }
 .link { color: var(--dim); text-decoration: underline; }
 .forget { align-self: flex-end; }
 
@@ -185,6 +185,7 @@ section[hidden] { display: none; }
   #stage.seats, #stage.seats.one { height: auto; overflow: visible; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
   #stage.seats.many .gear { grid-template-columns: repeat(8, 1fr); max-width: 24em; }
   #dock { flex-wrap: wrap; }
+  #plan { flex-basis: 100%; }
   #board { max-height: 22rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
@@ -225,12 +226,13 @@ const art = (name) => `<img class="pic" src="${lootArt(name)}" alt="${esc(name)}
 const won = (g) => g.claimed ?? g.claimable;
 const slain = (g) => (g.beasts == null ? `<span></span>` : `<span class="slain${won(g) ? " won" : ""}" title="Named beasts slain${won(g) ? `, ${won(g)} ${g.claimed == null ? "to claim" : "claimed"}` : ""}"><img src="${icon.skull}" alt="Named beasts slain">${g.beasts}</span>`);
 const MARK = { lootBag: icon.bag };
-const face = (name, collection) => (/^[A-Za-z]+$/.test(name ?? "") ? beastArt(name, collection) : icon.skull);
+const face = (name) => (/^[A-Za-z]+$/.test(name ?? "") ? beastArt(name) : icon.skull);
 const mark = (games) => MARK[games.map((g) => g.mode).find((m) => MARK[m])] ?? icon.skull;
 const portrait = (g) => (killer(g) ? face(killer(g)[1]) : mark([g]));
 const killer = (g) => (g.ending ?? "").match(/against (?:".*" )?(\w+) level (\d+)$/);
 
-const WATCH = "https://www.lootsurvivor.io/watch?id=";
+const GAME = "https://www.lootsurvivor.io";
+const WATCH = `${GAME}/watch?id=`;
 const MOVES = { attack: "Fight", flee: "Flee", explore: "Explore" };
 const SLOW_MS = 60_000;
 const RANKING_MS = 3_000;
@@ -239,7 +241,6 @@ const ROUND_MS = 300;
 const CHECK_STALE_MS = 2 * 86_400_000;
 const BAGS = 25;
 const LATEST = 20;
-const STRIP = 5;
 let every = false;
 const SORTS = { mean: "Level", kills: "Beasts" };
 const keep = (key, value) => { try { if (value === undefined) return localStorage.getItem(key); localStorage.setItem(key, value); } catch { return null; } };
@@ -370,24 +371,49 @@ function render() {
     <div class="row"><span>${pic("dungeon_ticket", "Tickets")}<span class="n">${round(w.tickets, 1)}</span></span><span>${pic("survivor_token", "SURVIVOR tokens")}<span class="n">${round(w.survivor, 1)}</span></span></div>`}${data.cycle?.text ? `<div class="dim" title="${data.cycle.on ? "What the cycle does now" : "How the last cycle ended"}">Cycle: ${esc(data.cycle.text)}</div>` : ""}`);
 
   const b = data.beasts;
-  const STATE = { held: "", staked: ", staked", mega: ", Mega", claim: ", to claim" };
-  const cell = (x, collection) => `<div class="card ${x.state}" title="${esc(`${x.name}: tier ${x.tier} ${x.type}, level ${x.level}${STATE[x.state]}${x.strk === null ? "" : `, sells for ${round(x.strk, 1)} STRK`}`)}"><img src="${face(x.kind, collection)}" alt="${esc(x.name)}"><i>T${x.tier}</i><b>${x.level}</b></div>`;
-  const tiers = (x) => x.tiers.map((n, i) => (n ? `<span><span class="gold">T${i + 1}</span> <span class="n">${round(n)}</span></span>` : "")).join("");
-  const group = (x) => `<div class="head"><span><span class="dim">${x.name}</span><span class="n">${round(x.held)}</span>${x.claims ? `<span class="gold">${x.claims} to claim</span>` : ""}</span>${x.usd === null ? "" : `<span class="n" title="What the pools pay for them now, one at a time, at the STRK price Ekubo quotes">$${round(x.usd, 2)}</span>`}</div>${x.held ? `<div class="row tally">${tiers(x)}${x.mega ? `<span><span class="n">${x.mega}</span> Mega</span>` : ""}${x.staked ? `<span><span class="n">${x.staked}</span> staked</span>` : ""}</div>` : ""}${x.beasts.length ? `<div class="cells">${x.beasts.slice(zooAt(x) * STRIP, zooAt(x) * STRIP + STRIP).map((y) => cell(y, x.key)).join("")}</div>${bar(`zoo:${x.key}`, zooAt(x), Math.ceil(x.beasts.length / STRIP))}` : ""}`;
-  put($("beasts"), `<div class="head"><h2>Beasts</h2><span class="n big">${b?.groups ? round(b.groups.reduce((n, x) => n + x.held, 0)) : ""}</span></div>${run.key ? tradeHtml() : ""}${b?.failed ? `<span class="bad">No answer</span>` : ""}${b?.groups ? `<div id="zoo">${b.groups.map(group).join("")}</div>` : ""}`);
+  const ready = (at) => { const days = (at - Date.now() / 1000) / 86_400; return days <= 0 ? "ready" : days < 1 ? "under a day" : `${Math.round(days)} ${Math.round(days) === 1 ? "day" : "days"}`; };
+  const group = (x) => [
+    fact(x.name, round(x.held)),
+    x.claims ? fact("To claim", x.claims, "gold") : "",
+    x.mega ? fact("Mega", x.mega) : "",
+    x.staked ? fact("Staked", x.staked) : "",
+    x.nextMega ? fact("Next Mega", ready(x.nextMega), "gold") : "",
+    x.usd === null ? "" : fact("Pools pay", `$${round(x.usd, 2)}`, "", "What the pools pay for them now, one at a time, at the STRK price Ekubo quotes"),
+  ].join("");
+  const link = b?.address ? `<a class="link" href="${GAME}/collectables/${b.address}" target="_blank" rel="noopener">Collection</a>` : "";
+  put($("beasts"), `<div class="head"><h2>Beasts</h2>${link}<span class="n big">${b?.groups ? round(b.groups.reduce((n, x) => n + x.held, 0)) : ""}</span></div>${b?.failed ? `<span class="bad">No answer</span>` : ""}${b?.groups ? `<ol class="facts">${b.groups.map(group).join("")}</ol>` : ""}${run.key ? tradeHtml() : ""}`);
 
   const first = (text) => text.replace(/ (T\d|G\d).*$/, "");
   const age = (Date.now() - (data.bags?.at ?? NaN)) / 60_000;
   const since = isNaN(age) ? "" : age < 1 ? "now" : age < 60 ? `${Math.floor(age)} min ago` : age < 1440 ? `${Math.floor(age / 60)} h ago` : `${Math.floor(age / 1440)} d ago`;
+  const price = data.bags?.price;
   const sacks = [...(data.bags?.rows ?? [])].sort((a, b) => (b[bagSort] ?? -1) - (a[bagSort] ?? -1)).slice(0, BAGS);
-  put($("bags"), `<div class="head"><h2>Loot bags</h2><span class="seg">${Object.entries(SORTS).map(([k, label]) => `<button type="button" data-sort="${k}" aria-pressed="${k === bagSort}">${label}</button>`).join("")}</span></div><div class="head"><span class="dim">${data.bags?.running ? "Ranking the pool's bags" : `Ranked ${since || "never"}`}</span></div><ol id="sacks" class="rows fit">${sacks.map((x) => `<li class="card" title="${esc(`Bag ${x.bag}: ${x.weapon}, ${x.set}, ${x.neck}, ${x.ring}`)}"><span class="dim">${x.bag}</span><span class="arts">${[x.weapon, x.neck, x.ring].map(first).filter((n) => byName[n]).map(art).join("")}</span><span>${x.n ? `x${x.n}` : ""}</span><b>${x[bagSort] === undefined ? "-" : round(x[bagSort], 1)}</b></li>`).join("")}</ol>${bar("sacks")}`);
-  if (run.open && run.key && run.rows !== forPlay().map((x) => x.bag).join()) panel();
+  put($("bags"), `<div class="head"><h2>Loot bags</h2><span class="seg">${Object.entries(SORTS).map(([k, label]) => `<button type="button" data-sort="${k}" aria-pressed="${k === bagSort}">${label}</button>`).join("")}</span></div><div class="head">${price == null ? "<span></span>" : `<span class="each" title="What the pool asks for any bag now, in SURVIVOR">${pic("survivor_token", "SURVIVOR tokens")}<span class="n">${round(price, 1)}</span> each${w?.usd ? `<span class="dim">$${round(price * w.usd[1], 2)}</span>` : ""}</span>`}${run.key && !data.bags?.running ? `<span class="seg" title="Ranked ${since || "never"}">${refreshHtml()}</span>` : `<span class="dim">${data.bags?.running ? "Ranking the pool" : data.bags ? `Ranked ${since || "never"}` : "Reading the pool"}</span>`}</div>${run.bad && run.said && !run.open ? `<span class="bad">${esc(run.said)}</span>` : ""}<ol id="sacks" class="rows fit">${sacks.map((x) => `<li class="card" title="${esc(`Bag ${x.bag}: ${x.weapon}, ${x.set}, ${x.neck}, ${x.ring}`)}"><span class="dim">${x.bag}</span><span class="arts">${[x.weapon, x.neck, x.ring].map(first).filter((n) => byName[n]).map(art).join("")}</span><span>${x.n ? `x${x.n}` : ""}</span><b>${x[bagSort] === undefined ? "-" : round(x[bagSort], 1)}</b></li>`).join("")}</ol>${bar("sacks")}`);
+  if (run.open && run.key && run.rows !== rowsKey(forPlay())) panel();
   else sync();
   pagers();
 }
 
 const trade = { said: "", bad: false, plan: null, busy: false };
-const tradeHtml = () => `${trade.said ? `<div class="${trade.bad ? "bad" : "dim"}">${esc(trade.said)}</div>` : ""}<div class="acts">${trade.plan ? `<button type="button" class="go" data-trade="sign">Sign</button><button type="button" data-trade="back">Back</button>` : `<button type="button" data-trade="plan" ${trade.busy ? "disabled" : ""} title="Plans what pays most for the Loot Dungeon beasts now: transform, stake, sell or hold, keeping the strongest regular and one Mega of each species">Trade</button>`}</div>`;
+const fact = (label, value, tone = "", title = "") => `<li title="${title}"><span>${label}</span><span class="${tone}">${value}</span></li>`;
+
+function stepsHtml(p) {
+  const days = p.stake.map((s) => s.waitDays);
+  const lost = p.stake.reduce((n, s) => n + 1 - s.survives, 0);
+  return `<ol class="facts">${[
+    p.transform.length ? fact(`Transform ${p.transform.length}`, "Mega now") : "",
+    p.sell.length ? fact(`Sell ${p.sell.reduce((n, s) => n + s.beasts.length, 0)}`, `+${amount(p.sell.reduce((n, s) => n + s.strk, 0), "STRK")}`, "good", "About what the pools pay, in ETH") : "",
+    p.stake.length ? fact(`Stake ${p.stake.length}`, `${Math.floor(Math.min(...days))} to ${Math.ceil(Math.max(...days))} days`) + fact("Likely lost", `about ${round(lost)}`, "", "Staked beasts others are likely to take before they turn Mega") : "",
+    p.hold.length ? fact(`Hold ${p.hold.length}`, "price too low") : "",
+    fact("Gas", amount(p.fee, "STRK")),
+  ].join("")}</ol>`;
+}
+
+const tradeHtml = () => {
+  const said = trade.said ? `<div class="${trade.bad ? "bad" : "dim"}">${esc(trade.said)}</div>` : "";
+  if (trade.plan) return `<div class="card plan">${stepsHtml(trade.plan)}<div class="acts"><button type="button" class="go" data-trade="sign">Sign</button><button type="button" data-trade="back">Back</button></div></div>`;
+  return `${said}<div class="acts"><button type="button" data-trade="plan" ${trade.busy ? "disabled" : ""} title="Plans what pays most for the Loot Bag beasts now, keeping the strongest regular and one Mega of each species">Trade: sell, stake or hold</button></div>`;
+};
 
 function traded(said, plan = null, bad = false) {
   Object.assign(trade, { said, plan, bad, busy: false });
@@ -395,16 +421,14 @@ function traded(said, plan = null, bad = false) {
 }
 
 async function planTrade() {
-  Object.assign(trade, { said: "Reading the beasts, their places and the sale pools", bad: false, busy: true });
+  Object.assign(trade, { said: "Reading the beasts, their places and the sale pools", plan: null, bad: false, busy: true });
   render();
   const res = await fetch("/api/trade", { method: "POST", headers: auth(), body: "{}" }).catch(() => null);
   if (!res?.ok) return traded(res ? (await res.text()).trim() || `Refused (${res.status})` : "No answer from the service", null, true);
   const p = await res.json();
   if (!p.calls.length) return traded(p.hold.length ? `Nothing to do now: ${p.hold.length} held until their price recovers` : "Nothing to do now");
   if (p.revert) return traded(`It would fail: ${p.revert}`, null, true);
-  const lost = p.stake.reduce((n, s) => n + 1 - s.survives, 0);
-  const sold = p.sell.reduce((n, s) => n + s.beasts.length, 0);
-  traded([p.transform.length ? `Transform ${p.transform.length}.` : "", sold ? `Sell ${sold} for about ${amount(p.sell.reduce((n, s) => n + s.strk, 0), "STRK")}, paid in ETH.` : "", p.stake.length ? `Stake ${p.stake.length} for ${Math.floor(Math.min(...p.stake.map((s) => s.waitDays)))} to ${Math.ceil(Math.max(...p.stake.map((s) => s.waitDays)))} days: about ${round(lost)} will be taken by other players.` : "", p.hold.length ? `Hold ${p.hold.length}.` : "", `Gas ${amount(p.fee, "STRK")}.`].filter(Boolean).join(" "), p);
+  traded("", p);
 }
 
 async function walletOf(address) {
@@ -433,9 +457,7 @@ const TRADE = { plan: planTrade, sign: signTrade, back: () => traded("") };
 $("beasts").addEventListener("click", (e) => TRADE[e.target.closest("[data-trade]")?.dataset.trade]?.());
 
 const page = { sacks: 0, picks: 0 };
-const zoo = {};
-const zooAt = (x) => Math.min(zoo[x.key] ?? 0, Math.max(0, Math.ceil(x.beasts.length / STRIP) - 1));
-const bar = (id, at = 0, n = 1) => `<div class="pager" data-pager="${id}" ${n < 2 && !(id in page) ? "hidden" : ""}><button type="button" data-step="-1" aria-label="Previous page" ${at ? "" : "disabled"}>‹</button><span class="dim">${at + 1}/${n}</span><button type="button" data-step="1" aria-label="Next page" ${at < n - 1 ? "" : "disabled"}>›</button></div>`;
+const bar = (id) => `<div class="pager" data-pager="${id}" hidden><button type="button" data-step="-1" aria-label="Previous page">‹</button><span class="dim"></span><button type="button" data-step="1" aria-label="Next page">›</button></div>`;
 
 function pagers() {
   for (const id of Object.keys(page)) {
@@ -458,23 +480,16 @@ function pagers() {
 addEventListener("click", (e) => {
   const step = e.target.closest("[data-step]");
   if (!step) return;
-  const id = step.closest("[data-pager]").dataset.pager;
-  if (id in page) {
-    page[id] += Number(step.dataset.step);
-    return pagers();
-  }
-  const group = data.beasts?.groups?.find((x) => `zoo:${x.key}` === id);
-  if (!group) return;
-  zoo[group.key] = zooAt(group) + Number(step.dataset.step);
-  zoo[group.key] = Math.max(0, zooAt(group));
-  render();
+  page[step.closest("[data-pager]").dataset.pager] += Number(step.dataset.step);
+  pagers();
 });
 
 const KEY = "playKey";
-const run = { open: false, key: keep(KEY), beasts: 0, caps: new Map(), said: "", bad: false, ask: null, rows: "" };
+const run = { open: false, key: keep(KEY), beasts: 0, picks: new Map(), said: "", bad: false, ask: null, rows: "" };
 const canPlay = () => !!run.key || location.hash === "#play";
 const GOING = { starting: "The run is starting its games.", playing: "The run is playing its games.", claiming: "The games have ended: the run is claiming their beasts, a minute after each game ends. Play comes back when it is done.", cycle: "The cycle is between its steps." };
 const forPlay = () => [...(data.bags?.rows ?? [])].sort((a, b) => (b.kills ?? -1) - (a.kills ?? -1)).slice(0, BAGS);
+const rowsKey = (rows) => rows.map((x) => `${x.bag}:${x.n}`).join();
 const perGame = (mode) => { const f = data.summary?.find((x) => x.mode === mode); return f?.games ? f.strk / f.games : null; };
 const amount = (n, unit) => (n == null || isNaN(n) ? `? ${unit}` : `${round(n, n < 10 ? 1 : 0)} ${unit}`);
 
@@ -486,12 +501,15 @@ function cost(beasts, bags) {
   return { strk, survivor, usd };
 }
 
+const bagsPicked = () => [...run.picks.values()].reduce((n, x) => n + x.count, 0);
+
 function plan() {
-  const caps = [...run.caps.values()];
-  const c = cost(run.beasts, caps.length);
-  const cap = caps.reduce((n, x) => n + x, 0);
-  const parts = [run.beasts ? `${run.beasts} Beast game${run.beasts > 1 ? "s" : ""}` : "", caps.length ? `Loot bag${caps.length > 1 ? "s" : ""} ${[...run.caps.keys()].join(", ")}` : ""].filter(Boolean).join(" and ");
-  const bags = caps.length ? `at most ${amount(cap, "SURVIVOR")} for the bags${isNaN(c.survivor) ? "" : ` (${amount(c.survivor, "SURVIVOR")} now)`} and ` : "";
+  const picks = [...run.picks];
+  const count = bagsPicked();
+  const c = cost(run.beasts, count);
+  const cap = picks.reduce((n, [, x]) => n + x.count * x.cap, 0);
+  const parts = [run.beasts ? `${run.beasts} Beast game${run.beasts > 1 ? "s" : ""}` : "", count ? `Loot bag${count > 1 ? "s" : ""} ${picks.map(([bag, x]) => `${bag}${x.count > 1 ? ` x${x.count}` : ""}`).join(", ")}` : ""].filter(Boolean).join(" and ");
+  const bags = count ? `at most ${amount(cap, "SURVIVOR")} for the bags${isNaN(c.survivor) ? "" : ` (${amount(c.survivor, "SURVIVOR")} now)`} and ` : "";
   return `Play ${parts}: ${bags}about ${amount(c.strk, "STRK")} in moves${isNaN(c.usd) ? "" : `, $${round(c.usd, 2)} at today's prices`}?`;
 }
 
@@ -499,6 +517,8 @@ function cyclePlan() {
   const c = data.cycle;
   return `Run a cycle: ${c.beastGames} Beast games, about ${amount(cost(c.beastGames, 0).strk, "STRK")} in moves, then the best bag if it costs at most ${c.bagCapSurvivor} SURVIVOR${data.bags?.price == null ? "" : ` (${amount(data.bags.price, "SURVIVOR")} now)`}?`;
 }
+
+const refreshHtml = () => `<button type="button" data-refresh ${trade.busy ? "disabled" : ""}>Refresh</button>`;
 
 function panel() {
   const el = $("run");
@@ -509,12 +529,15 @@ function panel() {
     return el.querySelector("input").focus();
   }
   const ranked = forPlay();
-  run.rows = ranked.map((x) => x.bag).join();
-  for (const bag of run.caps.keys()) if (!ranked.some((x) => x.bag === bag)) run.caps.delete(bag);
+  run.rows = rowsKey(ranked);
+  for (const [bag, pick] of run.picks) {
+    pick.count = Math.min(pick.count, ranked.find((x) => x.bag === bag)?.n ?? 0);
+    if (!pick.count) run.picks.delete(bag);
+  }
   const cap = data.cycle?.bagCapSurvivor ?? "";
   el.innerHTML = `    <label>Beast games <input type="number" data-beasts min="0" step="1" value="${run.beasts}"></label>
-    <div class="head"><span>Loot bags <small class="dim" data-each></small></span><span class="seg"><button type="button" data-act="rank" title="Rank the bags new in the pool">Refresh</button></span></div>
-    <ol id="picks" class="fit">${ranked.map((x) => `<li class="card${run.caps.has(x.bag) ? " on" : ""}" data-row="${x.bag}"><input type="checkbox" data-bag="${x.bag}" aria-label="Bag ${x.bag}" ${run.caps.has(x.bag) ? "checked" : ""}><span><span class="dim">${x.bag}</span> ${x.kills === undefined ? "-" : round(x.kills, 1)} kills${x.n > 1 ? ` <span class="dim">x${x.n}</span>` : ""}</span><input type="number" class="cap" data-cap="${x.bag}" min="1" step="1" value="${run.caps.get(x.bag) ?? cap}" title="Most SURVIVOR to pay for this bag" aria-label="SURVIVOR cap for bag ${x.bag}" ${run.caps.has(x.bag) ? "" : "disabled"}></li>`).join("") || `<li class="dim">No ranked bag for sale</li>`}</ol>${bar("picks")}
+    <div class="head"><span>Loot bags <small class="dim" data-each></small></span><span class="seg">${refreshHtml()}</span></div>
+    <ol id="picks" class="fit">${ranked.map((x) => `<li class="card" data-row="${x.bag}" data-n="${x.n}"><span><span class="dim">${x.bag}</span> <span class="n gold" title="Named kills a game">${x.kills === undefined ? "-" : round(x.kills, 1)}</span></span><span class="count"><button type="button" data-add="-1" aria-label="One less of bag ${x.bag}">-</button><span data-count></span><button type="button" data-add="1" aria-label="One more of bag ${x.bag}">+</button></span><input type="number" class="cap" data-cap="${x.bag}" min="1" step="1" value="${run.picks.get(x.bag)?.cap ?? cap}" title="Most SURVIVOR to pay for each of this bag" aria-label="SURVIVOR cap for bag ${x.bag}"></li>`).join("") || `<li class="dim">${data.bags ? "No ranked bag for sale" : "Reading the pool"}</li>`}</ol>${bar("picks")}
     <p data-spend></p><div class="acts" data-acts></div><p data-said></p><button type="button" class="link forget" data-forget>Forget key</button>`;
   sync();
 }
@@ -525,19 +548,28 @@ function sync() {
   const price = data.bags?.price;
   const w = data.wallet;
   el.querySelector("[data-each]").textContent = data.bags?.running ? "ranking the pool" : `by named kills${price == null ? "" : `, ${round(price, 1)} SURVIVOR each`}`;
-  el.querySelector("[data-act=rank]").disabled = !!data.bags?.running;
-  for (const li of el.querySelectorAll("[data-row]")) li.classList.toggle("over", price != null && run.caps.has(+li.dataset.row) && price > run.caps.get(+li.dataset.row));
-  const c = cost(run.beasts, run.caps.size);
+  el.querySelector("[data-refresh]").disabled = !!data.bags?.running || trade.busy;
+  for (const li of el.querySelectorAll("[data-row]")) {
+    const own = run.picks.get(+li.dataset.row);
+    const [less, more] = li.querySelectorAll("[data-add]");
+    li.classList.toggle("on", !!own);
+    li.classList.toggle("over", price != null && price > own?.cap);
+    li.querySelector("[data-count]").textContent = `${own?.count ?? 0} of ${li.dataset.n}`;
+    li.querySelector(".cap").disabled = !own;
+    less.disabled = !own;
+    more.disabled = own?.count >= +li.dataset.n;
+  }
+  const c = cost(run.beasts, bagsPicked());
   const spendable = w?.strk === undefined ? null : Math.max(0, w.strk - w.floor);
   const short = (need, have) => (have != null && need > have ? "bad" : "");
   const going = data.status?.going;
-  put(el.querySelector("[data-spend]"), GOING[going] ? `<span class="gold">${GOING[going]}</span>` : run.beasts || run.caps.size ? `About <span class="${short(c.strk, spendable)}">${amount(c.strk, "STRK")}</span> in moves, of ${amount(spendable, "STRK")} spendable${run.caps.size ? `, and <span class="${short(c.survivor, w?.survivor)}">${amount(c.survivor, "SURVIVOR")}</span> for bags, of ${amount(w?.survivor, "SURVIVOR")} held` : ""}${isNaN(c.usd) ? "" : `: $${round(c.usd, 2)} at today's prices`}.` : `<span class="dim">Pick Beast games or bags. Moves cost what past games cost on average.</span>`);
-  put(el.querySelector("[data-acts]"), run.ask ? `<button type="button" class="go" data-act="yes">Spend</button><button type="button" data-act="back">Back</button>` : `<button type="button" class="go" data-act="play" ${going || !(run.beasts || run.caps.size) ? "disabled" : ""}>Play</button><button type="button" data-act="cycle" ${going || !data.cycle ? "disabled" : ""}>Cycle</button>${going ? `<button type="button" class="stop" data-act="stop">Stop</button>` : ""}`);
+  put(el.querySelector("[data-spend]"), GOING[going] ? `<span class="gold">${GOING[going]}</span>` : run.beasts || run.picks.size ? `About <span class="${short(c.strk, spendable)}">${amount(c.strk, "STRK")}</span> in moves, of ${amount(spendable, "STRK")} spendable${run.picks.size ? `, and <span class="${short(c.survivor, w?.survivor)}">${amount(c.survivor, "SURVIVOR")}</span> for bags, of ${amount(w?.survivor, "SURVIVOR")} held` : ""}${isNaN(c.usd) ? "" : `: $${round(c.usd, 2)} at today's prices`}.` : `<span class="dim">Pick Beast games or bags. Moves cost what past games cost on average.</span>`);
+  put(el.querySelector("[data-acts]"), run.ask ? `<button type="button" class="go" data-act="yes">Spend</button><button type="button" data-act="back">Back</button>` : `<button type="button" class="go" data-act="play" ${going || !(run.beasts || run.picks.size) ? "disabled" : ""}>Play</button><button type="button" data-act="cycle" ${going || !data.cycle ? "disabled" : ""}>Cycle</button>${going ? `<button type="button" class="stop" data-act="stop">Stop</button>` : ""}`);
   put(el.querySelector("[data-said]"), run.ask ? `<span class="gold">${esc(run.ask.text)}</span>` : run.said ? `<span class="${run.bad ? "bad" : "dim"}">${esc(run.said)}</span>` : "");
   pagers();
 }
 
-const tell = (text, bad = false) => { run.said = text; run.bad = bad; panel(); };
+const tell = (text, bad = false) => { run.said = text; run.bad = bad; panel(); render(); };
 const auth = () => (run.key ? { authorization: `Bearer ${run.key}` } : {});
 
 function forget() {
@@ -571,34 +603,43 @@ async function send(path, body, done) {
   loadSide();
 }
 
-const seatsOf = () => [...Array.from({ length: run.beasts }, () => ({ dungeon: "beast" })), ...[...run.caps].map(([bag, maxSurvivor]) => ({ dungeon: "lootBag", bag, maxSurvivor }))];
+const seatsOf = () => [...Array.from({ length: run.beasts }, () => ({ dungeon: "beast" })), ...[...run.picks].flatMap(([bag, { count, cap }]) => Array.from({ length: count }, () => ({ dungeon: "lootBag", bag, maxSurvivor: cap })))];
 const ACTS = {
   play: () => { run.ask = { text: plan(), go: () => send("/api/play", { seats: seatsOf() }, "Started") }; sync(); },
   cycle: () => { run.ask = { text: cyclePlan(), go: () => send("/api/cycle", {}, "Cycle started") }; sync(); },
   stop: () => send("/api/stop", {}, "Stopping after the current move"),
-  rank: () => send("/api/bags", {}, "Ranking the bags new in the pool"),
   yes: () => run.ask?.go(),
   back: () => { run.ask = null; sync(); },
 };
+
+function refresh() {
+  if (!trade.busy) planTrade();
+  return send("/api/bags", {}, "Ranking the bags new in the pool and planning the beast trade");
+}
+
+function pickBag(row, by) {
+  const bag = +row.dataset.row;
+  const count = Math.min(Math.max(0, (run.picks.get(bag)?.count ?? 0) + by), +row.dataset.n);
+  if (count) run.picks.set(bag, { count, cap: +row.querySelector(".cap").value || 0 });
+  else run.picks.delete(bag);
+  run.ask = null;
+  sync();
+}
 
 $("run").onsubmit = (e) => { e.preventDefault(); check(e.target.key.value.trim()); };
 $("run").onclick = (e) => {
   if (e.target.closest("[data-forget]")) { forget(); run.said = ""; return panel(); }
   const act = e.target.closest("[data-act]");
   if (act) ACTS[act.dataset.act]();
+  if (e.target.closest("[data-refresh]")) refresh();
+  const add = e.target.closest("[data-add]");
+  if (add) pickBag(add.closest("[data-row]"), +add.dataset.add);
 };
 $("run").oninput = (e) => {
   const t = e.target;
   run.ask = null;
   if (t.dataset.beasts !== undefined) run.beasts = Math.max(0, Math.floor(+t.value || 0));
-  if (t.dataset.cap && run.caps.has(+t.dataset.cap)) run.caps.set(+t.dataset.cap, +t.value || 0);
-  if (t.dataset.bag) {
-    const bag = +t.dataset.bag;
-    const cap = t.closest("li").querySelector(".cap");
-    if (t.checked) run.caps.set(bag, +cap.value || 0); else run.caps.delete(bag);
-    cap.disabled = !t.checked;
-    t.closest("li").classList.toggle("on", t.checked);
-  }
+  if (t.dataset.cap && run.picks.has(+t.dataset.cap)) run.picks.get(+t.dataset.cap).cap = +t.value || 0;
   sync();
 };
 $("wallet").onclick = (e) => {
@@ -628,11 +669,14 @@ async function load() {
   render();
 }
 
+let nextLoad;
+
 async function loadSide() {
   const [w, b, c, bags, cycle] = await Promise.all(["wallet", "beasts", "check", "bags", "cycle"].map((p) => get(`/api/${p}`)));
-  Object.assign(data, { wallet: w ?? data.wallet, beasts: b ?? data.beasts, check: c ?? data.check, bags: bags ?? data.bags, cycle: cycle ?? data.cycle });
+  Object.assign(data, { wallet: w ?? data.wallet, beasts: b ?? data.beasts, check: c ?? data.check, bags: bags?.rows ? bags : data.bags, cycle: cycle ?? data.cycle });
   render();
-  if (data.bags?.running) setTimeout(loadSide, RANKING_MS);
+  clearTimeout(nextLoad);
+  if (data.bags?.running || data.bags?.price == null) nextLoad = setTimeout(loadSide, RANKING_MS);
 }
 
 function track(e) {
@@ -651,7 +695,7 @@ function go(search) {
 const pick = (e) => { const m = e.target.closest("[data-mode]"); if (m) { keep("dungeon", m.dataset.mode); every = false; return render(); } if (e.target.closest("[data-more]")) { every = true; return render(); } if (e.target.closest("[data-live]")) return go(""); const row = e.target.closest("li[data-id]"); if (row) go(`?game=${row.dataset.id}`); };
 $("games").onclick = pick;
 $("games").onkeydown = (e) => { if (e.key === "Enter") pick(e); };
-$("bags").onclick = (e) => { const b = e.target.closest("[data-sort]"); if (b) { bagSort = b.dataset.sort; keep("bagSort", bagSort); render(); } };
+$("bags").onclick = (e) => { if (e.target.closest("[data-refresh]")) refresh(); const b = e.target.closest("[data-sort]"); if (b) { bagSort = b.dataset.sort; keep("bagSort", bagSort); render(); } };
 $("again").onclick = () => watch(target(), true);
 $("stage").onclick = (e) => { if (e.target.closest("[data-details]")) go(`?game=${e.target.closest(".seat").dataset.id}`); };
 $("golive").onclick = () => go("");

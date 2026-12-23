@@ -116,7 +116,7 @@ function rankBags(): void {
 
 function bags() {
   const [ranked, ids] = [existsSync(BAG_RANKING) ? JSON.parse(readFileSync(BAG_RANKING, "utf8")) : [], pool()];
-  return { rows: ids ? forSale(ranked, ids) : ranked, price: bagPrice() ?? null, at: existsSync(BAG_RANKING) ? statSync(BAG_RANKING).mtimeMs : null, running: !!ranking };
+  return { rows: ids ? forSale(ranked, ids) : null, price: bagPrice() ?? null, at: existsSync(BAG_RANKING) ? statSync(BAG_RANKING).mtimeMs : null, running: !!ranking };
 }
 
 function beasts() {
@@ -126,20 +126,20 @@ function beasts() {
   return {
     address,
     groups: Object.entries(DUNGEONS).map(([key, d]) => {
-      const open = claims.filter((c) => c.collection === key).map((c) => ({ ...c, minted: 0, state: "claim" }));
-      const all = [...open, ...(held[key] ?? []).sort((a, b) => b.minted - a.minted || a.tier - b.tier || b.level - a.level)].map((b) => ({ kind: b.kind, name: b.name, tier: b.tier, type: b.type, level: b.level, state: b.state, strk: worth(sell, b) }));
-      const own = all.slice(open.length);
+      const open = claims.filter((c) => c.collection === key);
+      const own = held[key] ?? [];
+      const paid = [...open, ...own].map((b) => worth(sell, b)).filter((strk) => strk !== null);
+      const next = own.filter((b) => b.state === "staked").map((b) => b.transformsAt ?? Infinity);
       const count = (state: string) => own.filter((b) => b.state === state).length;
       return {
         key,
         name: d.name,
         held: own.length,
         claims: open.length,
-        tiers: [1, 2, 3, 4, 5].map((tier) => own.filter((b) => b.tier === tier).length),
         mega: count("mega"),
         staked: count("staked"),
-        usd: price() && all.some((b) => b.strk !== null) ? price()![0] * all.reduce((n, b) => n + (b.strk ?? 0), 0) : null,
-        beasts: all,
+        nextMega: next.length ? Math.min(...next) : null,
+        usd: price() && paid.length ? price()![0] * paid.reduce((n, strk) => n + strk, 0) : null,
       };
     }),
   };
