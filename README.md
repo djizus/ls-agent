@@ -139,6 +139,6 @@ What the page does, and where.
 | Play, cycle, stop | `/#play` asks for the key once and keeps it in that browser until "Forget key"; "Play" then stays in the Wallet head. Play and Cycle ask before they spend. "Stop" shows while a run goes. |
 | Contract check | A red line at the top when the daily check of the engine against the contract failed or is over 2 days old. |
 
-How Trade decides: it keeps the strongest regular beast and one Mega of each species, and stakes the second strongest for that Mega. It stakes any other beast only where its Mega should pay more than selling now. It sells the rest, and holds those whose price is far under what the pool paid lately. Sales pay in ETH and fail if the pool pays much less than the plan said.
+How Trade decides: it keeps the strongest regular beast and one Mega of each species, and stakes the second strongest for that Mega. It stakes any other beast only where its Mega should pay more than selling now. It sells the rest, and holds those whose price is under what the pool paid lately (under half of it for T1 regulars), since each sale lowers the price of the next. Sales pay in ETH and fail if the pool pays much less than the plan said.
 
 MIT licence.

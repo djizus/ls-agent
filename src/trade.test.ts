@@ -43,13 +43,30 @@ test("transforms a stake once its time has come", () => {
   assert.deepEqual(plan([beast(96, "0x1", 50, { state: "staked", transformsAt: NOW }), beast(97, "0x2", 50, { state: "staked", transformsAt: NOW + 1 })]).transform, ["0x1"]);
 });
 
-test("sells while the price stays at half the recent one or more and above the gas, weakest first, and holds the rest", () => {
-  assert.equal(sellable({ price: 10, step: 2, recent: 10 }, 5), 2);
-  assert.equal(sellable({ price: 4.9, step: 2, recent: 10 }, 5), 0);
-  assert.equal(sellable({ price: TRADE.gas.sell, step: 2, recent: 0 }, 5), 1);
+test("sells while the price stays at its share of the recent one or more and above the gas, weakest first, and holds the rest", () => {
+  assert.equal(sellable({ price: 10, step: 2, recent: 10 }, 5, 0.5), 2);
+  assert.equal(sellable({ price: 4.9, step: 2, recent: 10 }, 5, 0.5), 0);
+  assert.equal(sellable({ price: TRADE.gas.sell, step: 2, recent: 0 }, 5, 1), 1);
   const spares = [beast(96, "0x1", 50), beast(96, "0x2", 40), beast(96, "0x3", 30), beast(96, "0x4", 20), beast(96, "0x5", 60, { state: "mega" })];
-  const { sell, hold } = plan(spares, { normal: all(market(10, { step: 2 })), mega: all(market(1)) });
+  const { sell, hold } = plan(spares, { normal: all(market(20, { step: 2, recent: 10 })), mega: all(market(1)) });
   assert.deepEqual([sell, hold], [[[5, false, ["0x4", "0x3"]]], ["0x2"]]);
+});
+
+test("T1 regulars sell down to half the recent price; the regulars of other tiers and every spare Mega sell at the recent price or more, and are held below it", () => {
+  const sold = (species: number, state: Beast["state"], price: number) => {
+    const spares = ["1", "2", "3", "4"].map((n) => beast(species, `0x${n}`, 60 - Number(n), { state }));
+    const markets = all(market(price, { recent: 10, step: 1.5 }));
+    const rest = [...spares, beast(species, "0x9", 70, { state: "mega" })];
+    const { sell } = choose(rest, { [species]: TRADE.places }, { normal: markets, mega: markets }, NOW);
+    return sell.flatMap((lot) => lot.beasts).length;
+  };
+  const tiers = [78, 80, 82, 84, 86];
+  assert.deepEqual(tiers.map((s) => describe(s, 1, 1).tier), [1, 2, 3, 4, 5]);
+  assert.deepEqual(tiers.map((s) => sold(s, "held", 7.5)), [2, 0, 0, 0, 0]);
+  assert.deepEqual(tiers.map((s) => sold(s, "held", 9.9)), [2, 0, 0, 0, 0]);
+  assert.deepEqual(tiers.map((s) => sold(s, "held", 10)), [2, 1, 1, 1, 1]);
+  assert.deepEqual(tiers.map((s) => sold(s, "mega", 9.9)), [0, 0, 0, 0, 0]);
+  assert.deepEqual(tiers.map((s) => sold(s, "mega", 10)), [1, 1, 1, 1, 1]);
 });
 
 test("a stake is worth less the longer the wait, the more Megas wait to be sold before it, and the likelier its tier is taken", () => {

@@ -61,7 +61,7 @@ The features a user reaches are in `README.md`; these are for changing the code.
 | Fail when the policy gets worse than `scripts/baseline.json` | `npm run bench -- --gate` (`--save` rewrites it, with the number of games) |
 | Search one policy field at a time | `node scripts/search.ts --grid '{"fightRisk":[0.15,0.25,0.35]}' --level 35` |
 | Explain how a game died, move by move | `node scripts/autopsy.ts var/ls.sqlite <row id>...` |
-| Measure again what Trade assumes, from every sale and stake on chain, and replay its two rules on past days | `node scripts/trade.ts`: the gas of a sale, a stake and a transformation, how often stakes are taken by tier, how fast Mega prices fall, what selling down to each floor would have made, and staking against selling (about 10 seconds) |
+| Measure again what Trade assumes, from every sale and stake on chain, and replay its two rules on past days | `node scripts/trade.ts [address]`: the gas of a sale, a stake and a transformation, how often stakes are taken by tier, how fast Mega prices fall, what 8 weeks of selling that address's spares (default: the account the plan is for) would make with each floor while the other players' sales repeat, and staking against selling (about 20 seconds) |
 | Import human games for study | `node scripts/import.ts <dir>...` |
 | Game data for a script | `GET /api/state`, `/api/games`, `/api/games/<row id>`, `/api/items`, `/api/status`, `/events` |
 

@@ -1,14 +1,14 @@
 import { hash } from "starknet";
 import { describe, quoteSale, strkPerEth } from "../src/beasts.ts";
-import { DUNGEONS } from "../src/config.ts";
+import { BEASTS_TO, BEAST_NFT, DUNGEONS } from "../src/config.ts";
 import { head } from "../src/live.ts";
 import { DAY, TIERS, TRADE, type Market, curveOf, poolEvents, recentPrice, salesOf, sellable, stakeWorth } from "../src/trade.ts";
-import { provider } from "../src/wallet.ts";
+import { keys, provider } from "../src/wallet.ts";
 
 const d = DUNGEONS.lootBag;
+const owner = process.argv[2] ?? BEASTS_TO ?? keys().address;
 const FIRST_BLOCK = 18_100_000;
 const STEP = DAY / 4;
-const LOT = 20;
 const WAITS = [14, 21, 28];
 const [CLAIMED, STAKED, TRANSFORMED] = ["BeastClaimed", "BeastStaked", "BeastTransformed"].map((name) => BigInt(hash.getSelectorFromName(name)));
 const token = (low: string, high: string) => `${BigInt(low) + (BigInt(high) << 128n)}`;
@@ -85,25 +85,64 @@ for (const wait of [7, ...WAITS]) {
   console.log(`${wait} days: mean ${(mean(kept) ** (7 / wait)).toFixed(2)}, median ${(middle(kept) ** (7 / wait)).toFixed(2)} (${kept.length} overlapping starts)`);
 }
 
-function liquidate(p: Pool, from: number, floor: number, days: number, impact: number): number {
-  let [left, pushed, got] = [LOT, 0, 0];
-  for (let day = 0; day <= days && left; day++) {
-    const m = market(p, from + day * DAY);
-    const seen = { ...m, price: m.price / p.curve.step ** pushed, recent: day === days ? 0 : (m.recent * floor) / TRADE.floor };
-    const count = sellable(seen, left);
-    for (let i = 0; i < count; i++) got += seen.price / p.curve.step ** i - TRADE.gas.sell;
-    pushed += count * impact;
-    left -= count;
+const TRANSFER = hash.getSelectorFromName("Transfer");
+const mine = new Set<string>();
+const received = new Map<string, number>();
+for (const keys of [[[TRANSFER], [owner]], [[TRANSFER], [], [owner]]])
+  for (let next: string | undefined, first = true; first || next; first = false) {
+    const page = await provider.getEvents({ address: BEAST_NFT, keys, from_block: { block_number: FIRST_BLOCK }, to_block: "latest", chunk_size: 1000, continuation_token: next });
+    for (const e of page.events) {
+      if (BigInt(e.keys[1]) === BigInt(owner)) mine.add(e.transaction_hash);
+      else if (BigInt(e.keys[1]) !== BigInt(d.address)) received.set(token(e.keys[3], e.keys[4]), at(e.block_number!));
+    }
+    next = page.continuation_token;
+  }
+const WINDOW = 14;
+const arriving = TIERS.map((tier) => [...received].filter(([id, when]) => tierOf.get(id) === tier && when > now - WINDOW * DAY).length / WINDOW);
+const unlocks = TIERS.map((tier) => {
+  const own = events.filter((e) => BigInt(e.keys[0]) === STAKED && BigInt(e.data[0]) === BigInt(owner) && !ended.has(token(e.keys[1], e.keys[2])) && tierOf.get(token(e.keys[1], e.keys[2])) === tier);
+  return own.map((e) => Math.max(0, (Number(e.data[2]) - now) / DAY)).sort((a, b) => a - b).slice(d.speciesCount / TIERS.length);
+});
+
+const WEEKS = 8;
+const VISIT = 2.5;
+const IDLE_SELL_AT = 2;
+function replay(p: Pool, floor: number, held: (day: number) => number, repeat: number, idle: boolean): number {
+  const days = WEEKS * 7;
+  const start = recentPrice(p.sales, now) * p.paid * rate;
+  const others = p.sales.filter((s) => s.at > now - repeat * DAY && !mine.has(s.tx)).map((s) => ({ day: repeat - (now - s.at) / DAY, count: s.count }));
+  const seen = p.sales.map((s) => ({ at: s.at, before: s.before * p.paid * rate }));
+  const turns = [
+    ...Array.from({ length: days / repeat }, (_, i) => others.map((s) => ({ day: s.day + i * repeat, count: s.count, own: false }))).flat(),
+    ...Array.from({ length: Math.floor(days / VISIT) }, (_, i) => ({ day: (i + 1) * VISIT, count: 0, own: true })),
+  ].sort((a, b) => a.day - b.day);
+  const last = turns.findLast((turn) => turn.own);
+  let [price, day, sold, got] = [market(p, now).price, 0, 0, 0];
+  for (const turn of turns) {
+    price *= 2 ** (p.curve.doublings * (turn.day - day));
+    day = turn.day;
+    while (idle && price > start * IDLE_SELL_AT) price /= p.curve.step;
+    const m = { price, step: p.curve.step, recent: recentPrice(seen, now + day * DAY) };
+    const count = turn.own ? sellable(m, Math.floor(held(day)) - sold, turn === last ? 0 : floor) : turn.count;
+    if (count) seen.push({ at: now + day * DAY, before: price });
+    for (let i = 0; i < count; i++) {
+      if (turn.own) got += price - TRADE.gas.sell;
+      price /= p.curve.step;
+    }
+    if (turn.own) sold += count;
   }
   return got;
 }
-console.log(`\n${LOT} regulars of each tier sold daily down to a share of the recent price, the rest on day 7: STRK, T1 to T5 (0 sells all at once; the plan uses ${TRADE.floor})`);
-for (const [name, first] of [["every start", 0], ["starts of the last 14 days", now - 14 * DAY]] as const)
-  for (const impact of [1, 0.5])
-    for (const floor of [0, 0.35, 0.5, 0.7, 1]) {
-      const got = pools.normal.map((p) => mean(starts(Math.max(first, p.sales[0].at + 3 * DAY), now - 7 * DAY).map((t) => liquidate(p, t, floor, 7, impact))));
-      console.log(`${name}, own sales push the price down for good${impact === 1 ? "" : ", by half as much"}, floor ${floor}: ${got.map((x) => x.toFixed(0)).join(" ")}, total ${mean(got.map((x) => x * got.length)).toFixed(0)}`);
+console.log(`\n${WEEKS} weeks of selling the spares of ${owner.slice(0, 8)} every ${VISIT} days down to a share of the recent price, the rest at the end: STRK, T1 to T5, while the other players' last sales repeat`);
+for (const kind of ["normal", "mega"] as const) {
+  const spares = TIERS.map((_, i) => (day: number) => (kind === "normal" ? arriving[i] * day : unlocks[i].filter((u) => u <= day).length));
+  console.log(`${kind === "normal" ? "regulars" : "Megas"}: ${spares.map((held) => Math.floor(held(WEEKS * 7))).join(" ")} to sell; the plan uses ${TRADE.floor[kind].join(" ")}`);
+  for (const [name, repeat, idle] of [["last 14 days", 14, false], [`last 14 days, and idle holders sell above ${IDLE_SELL_AT} times the recent price`, 14, true], ["last 28 days", 28, false]] as const)
+    for (const floor of [0, 0.5, 0.7, 1]) {
+      const got = pools[kind].map((p, i) => replay(p, floor, spares[i], repeat, idle));
+      console.log(`${name}, floor ${floor}: ${got.map((x) => x.toFixed(0)).join(" ")}, total ${got.reduce((n, x) => n + x, 0).toFixed(0)}`);
     }
+}
 
 console.log("\nthe staking rule on past days: STRK a beast from staking then selling the Mega, against selling the regular that day");
 for (const wait of WAITS)

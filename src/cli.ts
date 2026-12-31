@@ -109,7 +109,7 @@ function showTrade(text: string): void {
   for (const b of p.transform) console.log(`transform ${label(b)}`);
   for (const s of p.stake) console.log(`stake ${label(s.beast)}: ${s.waitDays.toFixed(0)} days, ${(100 * s.survives).toFixed(0)}% not taken before`);
   for (const s of p.sell) console.log(`sell ${s.beasts.length} T${s.tier}${s.mega ? " Mega" : ""}: ${s.strk.toFixed(1)} STRK, paid in ETH`);
-  if (p.hold.length) console.log(`hold ${p.hold.length}: their price is too far under what they sold for lately`);
+  if (p.hold.length) console.log(`hold ${p.hold.length}: their price is under what they sold for lately`);
   if (p.revert) console.log(`simulated: would revert, ${p.revert}`);
   else if (p.calls.length) console.log(`simulated: passes, ${p.fee.toFixed(2)} STRK of gas; sign it with Trade on the page`);
   else console.log("nothing to do");

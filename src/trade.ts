@@ -9,7 +9,7 @@ export const TRADE = {
   wait: { days: 3, perPlace: 0.4223 },
   takenPerDay: [0.0015, 0.004, 0.007, 0.009, 0.011],
   megaKeepsPerWeek: 0.8,
-  floor: 0.5,
+  floor: { normal: [0.5, 1, 1, 1, 1], mega: [1, 1, 1, 1, 1] },
   marketShare: 0.5,
   recentDays: 7,
   leastPaid: 0.9,
@@ -64,10 +64,10 @@ async function market(pool: string, from: number, rate: number, now: number): Pr
   return { price: (Number(quote.price) / 1e18) * rate, step: curve.step, perDay: curve.doublings / Math.log2(curve.step), recent: recentPrice(salesOf(events), now) * quote.paid * rate };
 }
 
-export function sellable(m: Pick<Market, "price" | "step" | "recent">, held: number): number {
-  const floor = Math.max(m.recent * TRADE.floor, TRADE.gas.sell);
+export function sellable(m: Pick<Market, "price" | "step" | "recent">, held: number, floor: number): number {
+  const least = Math.max(m.recent * floor, TRADE.gas.sell);
   let count = 0;
-  while (count < held && m.price / m.step ** count >= floor) count++;
+  while (count < held && m.price / m.step ** count >= least) count++;
   return count;
 }
 
@@ -115,7 +115,7 @@ export function choose(beasts: Beast[], reserved: Record<number, number>, market
     });
     for (const [held, m, isMega] of [[left, normal, false], [megas.filter((b) => b.tier === tier), mega, true]] as const) {
       const weakest = [...held].sort(strongest).reverse();
-      const count = sellable(m, weakest.length);
+      const count = sellable(m, weakest.length, TRADE.floor[isMega ? "mega" : "normal"][tier - 1]);
       if (count) out.sell.push({ tier, mega: isMega, beasts: weakest.slice(0, count) });
       out.hold.push(...weakest.slice(count));
     }
